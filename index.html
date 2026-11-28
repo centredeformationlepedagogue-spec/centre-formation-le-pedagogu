@@ -3544,15 +3544,14 @@ const ua=navigator.userAgent||"";
 if(/iPhone|iPad|iPod/i.test(ua)){alert("Pour installer l'application sur iPhone : ouvrez le site dans Safari, appuyez sur Partager, puis sur « Sur l'écran d'accueil ».");return}
 alert("Pour installer Centre de Formation Le Pédagogue :\n\n1. Ouvrez le site publié en HTTPS dans Chrome ou Samsung Internet.\n2. Appuyez sur le menu ⋮ du navigateur.\n3. Choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».\n\nSi l'option n'apparaît pas, vérifiez que manifest.json, sw.js et les icônes PWA sont publiés à côté de index.html.");
 });
-
 if("serviceWorker" in navigator){
 window.addEventListener("load",async()=>{
 try{const registration=await navigator.serviceWorker.register("./sw.js");console.log("Service Worker enregistré.");await registration.update().catch(error=>console.warn("Mise à jour du Service Worker différée :",error))}
 catch(error){console.error("Erreur Service Worker :",error)}
 });
 }
-<script>
-function afficherNotificationCFLP(message) {
+
+window.afficherNotificationCFLP = function(message) {
   const notification = document.getElementById("cflp-notification");
   const texte = document.getElementById("cflp-notification-message");
 
@@ -3564,7 +3563,8 @@ function afficherNotificationCFLP(message) {
       notification.style.display = "none";
     }, 8000);
   }
-}
+};
 </script>
 </body>
 </html>
+
