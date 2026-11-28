@@ -146,9 +146,42 @@
     max-width: 150px;
   }
 }
+   
+/* Notification CFLP */
+#cflp-notification {
+  display: none;
+  position: fixed;
+  top: 15px;
+  left: 10px;
+  right: 10px;
+  z-index: 99999;
+  background: #fff;
+  color: #183153;
+  padding: 15px;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px #0003;
+  border-left: 5px solid #1976d2;
+  font-family: Arial, sans-serif;
+}
+
+#cflp-notification button {
+  float: right;
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+}
+
 </style>
 </head>
 <body>
+   <div id="cflp-notification">
+  <button onclick="document.getElementById('cflp-notification').style.display='none'">×</button>
+  <strong>🔔 Notification CFLP</strong>
+  <p id="cflp-notification-message">
+    Vous avez reçu une nouvelle notification.
+  </p>
+</div>
 <section id="authScreen">
 <div class="auth-card">
 <img class="logo" src="./icon-192.png" alt="Logo" onerror="this.style.display='none'">
@@ -3517,6 +3550,20 @@ window.addEventListener("load",async()=>{
 try{const registration=await navigator.serviceWorker.register("./sw.js");console.log("Service Worker enregistré.");await registration.update().catch(error=>console.warn("Mise à jour du Service Worker différée :",error))}
 catch(error){console.error("Erreur Service Worker :",error)}
 });
+}
+<script>
+function afficherNotificationCFLP(message) {
+  const notification = document.getElementById("cflp-notification");
+  const texte = document.getElementById("cflp-notification-message");
+
+  if (notification && texte) {
+    texte.textContent = message;
+    notification.style.display = "block";
+
+    setTimeout(function() {
+      notification.style.display = "none";
+    }, 8000);
+  }
 }
 </script>
 </body>
