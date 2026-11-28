@@ -521,6 +521,115 @@ async function checkAppOpenState(){
 }
 
 let loginLock=false;
+   async function notifierClasse(classeId, titre, message) {
+  if (!classeId || !currentUser) return;
+
+  try {
+    const utilisateurs = await getDocs(
+      query(
+        collection(db, "users"),
+        where("classeId", "==", classeId),
+        where("status", "==", "accepted")
+      )
+    );
+
+    for (const utilisateur of utilisateurs.docs) {
+      const uid = utilisateur.id;
+      if (uid === currentUser.uid) continue;
+
+      await addDoc(
+        collection(db, "notifications", uid, "items"),
+        {
+          recipientUid: uid,
+          senderUid: currentUser.uid,
+          senderRole: currentProfile.role,
+          title: titre,
+          message: message,
+          lu: false,
+          createdAt: stamp()
+        }
+      );
+    }
+  } catch (error) {
+    console.error("Erreur notification :", error);
+  }
+}
+   // ==================================================
+// NOTIFICATIONS AUTOMATIQUES CFLP
+// Détection des nouveaux contenus
+// ==================================================
+
+let ecouteursContenusCFLP = [];
+
+function arreterEcouteContenusCFLP() {
+  ecouteursContenusCFLP.forEach(stop => stop());
+  ecouteursContenusCFLP = [];
+}
+
+function demarrerNotificationsAutomatiquesCFLP() {
+  arreterEcouteContenusCFLP();
+
+  if (!currentUser || !currentProfile) return;
+
+  const collectionsCFLP = [
+    { nom: "cours", titre: "Nouveau cours" },
+    { nom: "devoirs", titre: "Nouveau devoir" },
+    { nom: "examens", titre: "Nouvel examen" },
+    { nom: "documents", titre: "Nouveau document" },
+    { nom: "videos", titre: "Nouvelle vidéo" },
+    { nom: "annonces", titre: "Nouvelle annonce" }
+  ];
+
+  collectionsCFLP.forEach(item => {
+    const q = query(
+      collection(db, item.nom),
+      orderBy("createdAt", "desc"),
+      limit(1)
+    );
+
+    let premierChargement = true;
+
+    const stop = onSnapshot(q, async snapshot => {
+      if (premierChargement) {
+        premierChargement = false;
+        return;
+      }
+
+      for (const change of snapshot.docChanges()) {
+        if (change.type !== "added") continue;
+
+        const contenu = change.doc.data();
+
+        if (contenu.auteurUid === currentUser.uid ||
+            contenu.createdBy === currentUser.uid ||
+            contenu.userId === currentUser.uid) {
+          continue;
+        }
+
+        if (contenu.publie === false ||
+            contenu.statut === "brouillon") {
+          continue;
+        }
+
+        const classeId = contenu.classeId ||
+                         contenu.classe ||
+                         "";
+
+        if (!classeId) continue;
+
+        await notifierClasse(
+          classeId,
+          item.titre,
+          contenu.titre || contenu.nom || "Un nouveau contenu est disponible."
+        );
+      }
+    }, error => {
+      console.error("Erreur de surveillance " + item.nom, error);
+    });
+
+    ecouteursContenusCFLP.push(stop);
+  });
+}
 async function completeLogin(user){
 if(loginLock)return;loginLock=true;currentUser=user;
 try{
@@ -540,6 +649,7 @@ authMessage(status==="refuse"?"Votre demande a été refusée. Contactez l'admin
 $("authScreen").classList.add("hidden");$("app").classList.remove("hidden");
 $("userInfo").textContent=`${currentProfile.nom||user.displayName||user.email} — ${roleName(currentProfile.role)}`;
 demareNotifikasyonCFLP(user.uid);
+demarrerNotificationsAutomatiquesCFLP();   
 await chargerNomsClasses();
 await chargerNomsUtilisateurs();
 buildNavigation();
