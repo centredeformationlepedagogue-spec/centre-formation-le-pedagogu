@@ -279,7 +279,7 @@
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut,sendEmailVerification,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,collection,getDocs,addDoc,serverTimestamp,query,where}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,collection,getDocs,addDoc,serverTimestamp,query,where,onSnapshot,orderBy,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig={
 apiKey:"AIzaSyAhrtcVaEZ7oU-p4Ihzl0APX2ccXKi4jBU",
@@ -291,6 +291,33 @@ appId:"1:11834103838:web:b82c994e78486cd313760f"
 };
 const ADMIN_EMAIL="centredeformationlepedagogue@gmail.com";
 const fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb);
+   let stopNotifications = null;
+
+function demareNotifikasyonCFLP(uid) {
+  if (stopNotifications) stopNotifications();
+
+  const q = query(
+    collection(db, "notifications", uid, "items"),
+    orderBy("createdAt", "desc"),
+    limit(20)
+  );
+
+  stopNotifications = onSnapshot(q, snapshot => {
+    snapshot.docChanges().forEach(change => {
+      if (change.type === "added") {
+        const data = change.doc.data();
+
+        if (data.lu !== true) {
+          window.afficherNotificationCFLP(
+            data.title + ": " + data.message
+          );
+        }
+      }
+    });
+  }, error => {
+    console.error("Erreur notifications:", error);
+  });
+}
 const googleProvider=new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt:"select_account"});
 const $=id=>document.getElementById(id),stamp=()=>serverTimestamp();
@@ -512,6 +539,7 @@ authMessage(status==="refuse"?"Votre demande a été refusée. Contactez l'admin
 }
 $("authScreen").classList.add("hidden");$("app").classList.remove("hidden");
 $("userInfo").textContent=`${currentProfile.nom||user.displayName||user.email} — ${roleName(currentProfile.role)}`;
+demareNotifikasyonCFLP(user.uid);
 await chargerNomsClasses();
 await chargerNomsUtilisateurs();
 buildNavigation();
