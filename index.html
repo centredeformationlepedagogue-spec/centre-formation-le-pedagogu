@@ -430,7 +430,6 @@ function formatAnswersHtml(value, exam) {
 
   let data = value;
 
-  // Konvèti JSON an objè si sa nesesè.
   if (typeof data === "string") {
     try {
       const parsed = JSON.parse(data);
@@ -445,7 +444,6 @@ function formatAnswersHtml(value, exam) {
     }
   }
 
-  // Prepare kesyon egzamen an.
   const questions = exam ? parseQuestions(exam) : [];
 
   let entries = [];
@@ -494,13 +492,11 @@ function formatAnswersHtml(value, exam) {
 
     let label = `${questionIndex + 1}.`;
 
-    // Pou QCM, jwenn lèt chwa elèv la.
     if (question?.type === "qcm") {
       const options = Array.isArray(question.options)
         ? question.options
         : [];
 
-      // Si repons lan deja ekri tankou "B. Desalin".
       const existingLetter = answer.match(/^([A-Z])\.\s*/i);
 
       let optionIndex = -1;
@@ -509,10 +505,8 @@ function formatAnswersHtml(value, exam) {
         optionIndex =
           existingLetter[1].toUpperCase().charCodeAt(0) - 65;
 
-        // Retire lèt la nan repons lan pou evite repete l.
         answer = answer.replace(/^[A-Z]\.\s*/i, "");
       } else {
-        // Chèche tèks repons lan nan lis chwa QCM yo.
         optionIndex = options.findIndex(option =>
           String(option).trim().toLowerCase() ===
           answer.trim().toLowerCase()
@@ -541,7 +535,6 @@ function approved(){return!!currentProfile&&(isAdmin()||(currentProfile.status==
 function roleName(r){return({administrateur:"Administrateur",professeur:"Professeur",eleve:"Élève",etudiant:"Étudiant"})[r]||r||"Utilisateur"}
 function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null}}
 
-// Cache de noms d'utilisateurs pour remplacer les UID dans l'interface
 let cacheNomsUtilisateurs = {};
 async function chargerNomsUtilisateurs() {
   try {
@@ -801,10 +794,6 @@ async function declencherNotificationApresPublication(collectionName, docId, dat
     });
   }
 }
-   // ==================================================
-// NOTIFICATIONS AUTOMATIQUES CFLP
-// Détection des nouveaux contenus
-// ==================================================
 
 let ecouteursContenusCFLP = [];
 
@@ -894,6 +883,7 @@ function demarrerNotificationsAutomatiquesCFLP() {
     ecouteursContenusCFLP.push(stop);
   });
 }
+
 async function completeLogin(user){
 if(loginLock)return;loginLock=true;currentUser=user;
 try{
@@ -914,7 +904,7 @@ $("authScreen").classList.add("hidden");$("app").classList.remove("hidden");
 $("userInfo").textContent=`${currentProfile.nom||user.displayName||user.email} — ${roleName(currentProfile.role)}`;
 demareNotifikasyonCFLP(user.uid);
 demarrerNotificationsAutomatiquesCFLP();
-await enregistrerTokenFCMCFLP(user.uid, true);
+enregistrerTokenFCMCFLP(user.uid, false).catch(()=>{});
 await chargerNomsClasses();
 await chargerNomsUtilisateurs();
 buildNavigation();
@@ -1249,7 +1239,6 @@ function nomClasseLisible(id) {
   return cacheNomsClasses[id] || id;
 }
 
-// Système de badges de notification pour les nouveaux contenus non consultés individuels
 let unreadCounts = {};
 async function calculerBadgesNotifications() {
   if(!currentUser || !currentProfile) return;
@@ -1319,7 +1308,6 @@ async function marquerItemConsulte(sectionId, itemId) {
     console.warn("Erreur marquage item consulté", e);
   }
 }
-window.marquerItemConsulte = marquerItemConsulte;
 
 function buildNavigation(){
 const n=$("navigation");n.innerHTML="";
@@ -1419,7 +1407,6 @@ arreterEcouteAccueilEleve();
 const name=currentProfile?.nom||currentUser?.displayName||currentUser?.email||"Utilisateur";
 let html=`<div class="card welcome"><h3>Bienvenue, ${esc(name)} !</h3><p>Votre espace académique — ${esc(roleName(currentProfile.role))}${isStudent() && currentProfile?.classeId ? ` · Classe : ${esc(nomClasseLisible(currentProfile.classeId))}` : ""}</p></div>`;
 
-// Affichage des annonces actives sur le tableau de bord
 try {
   const annSnap = await getDocs(collection(db, "annonces"));
   const now = Date.now();
@@ -1608,7 +1595,7 @@ if($("toggleAppStatusBtn")){
     }
   };
 }
-calculerBadgesNotifications();
+calculerBadgesNotifications().catch(()=>{});
 }
 
 
@@ -1844,7 +1831,6 @@ async function renderModule(m){
     </div>
   `;
 
-  // Marquer comme consulté dès qu'on clique/interagit avec un élément de la liste
   $("pageContent").querySelectorAll("tr[data-item-id]").forEach(tr => {
     tr.onclick = () => {
       marquerItemConsulte(tr.dataset.sectionId, tr.dataset.itemId);
@@ -2153,7 +2139,7 @@ try {
   console.warn("Erreur chargement données pour le formulaire", e);
 }
 
-area.innerHTML=`<div class="card"><h3>${r?"Modifier":"Ajouter"} — ${esc(m.title)}</h3><form id="dataForm"><div class="form-grid">${m.fields.filter(([k])=>!(isExam&&k===['questionsJSON'])).map(([k,l])=>{
+area.innerHTML=`<div class="card"><h3>${r?"Modifier":"Ajouter"} — ${esc(m.title)}</h3><form id="dataForm"><div class="form-grid">${m.fields.filter(([k])=>!(isExam&&k==="questionsJSON")).map(([k,l])=>{
 let value = r?.[k] ?? "";
 
 if (m.id === "remises" && k === "contenu" && typeof value === "string") {
@@ -2167,7 +2153,6 @@ if (m.id === "remises" && k === "contenu" && typeof value === "string") {
         .join("\n\n");
     }
   } catch (e) {
-    // Si se tèks nòmal, konsève li jan li ye a.
   }
 }
 
@@ -2300,19 +2285,8 @@ $("pageContent").querySelectorAll("[data-start]").forEach(b=>b.onclick=async()=>
 }
 
 async function renderTeacherExams(){
-let exams = [];
-if(isAdmin()){
-  const snap = await getDocs(collection(db,"examens"));
-  exams = snap.docs.map(d=>({id:d.id,...d.data()}));
-} else {
-  const [snapUid, snapId] = await Promise.all([
-    getDocs(query(collection(db,"examens"),where("professeurUid","==",currentUser.uid))),
-    getDocs(query(collection(db,"examens"),where("professeurId","==",currentUser.uid)))
-  ]);
-  const mapExams = new Map();
-  [...snapUid.docs, ...snapId.docs].forEach(d => mapExams.set(d.id, {id:d.id, ...d.data()}));
-  exams = [...mapExams.values()];
-}
+const snap=isAdmin()?await getDocs(collection(db,"examens")):await getDocs(query(collection(db,"examens"),where("professeurId","==",currentUser.uid)));
+const exams=snap.docs.map(d=>({id:d.id,...d.data()}));
 $("pageContent").innerHTML=`<div class="card"><div class="page-head"><div><h3>Gestion des examens</h3><p class="muted">QCU, questions ouvertes ou examen mélangé.</p></div><button id="createExam" class="btn primary">＋ Créer un examen</button></div><div class="notice">Ajoutez vos questions à l'aide du formulaire. Choisissez QCU pour des propositions avec une bonne réponse, ou question ouverte pour une réponse écrite. Les QCU sont corrigés automatiquement ; les questions ouvertes sont corrigées par le professeur.</div><div class="table-wrap"><table><thead><tr><th>Examen</th><th>Classe</th><th>Durée</th><th>Questions</th><th>Actions</th></tr></thead><tbody>${exams.map(e=>`<tr><td>${esc(e.titre)}</td><td>${esc(nomClasseLisible(e.classeId))}</td><td>${Number(e.dureeMinutes||30)} min</td><td>${parseQuestions(e).length}</td><td><div class="actions"><button class="btn secondary" data-edit-exam="${esc(e.id)}">Modifier</button><button class="btn primary" data-attempts="${esc(e.id)}">Tentatives</button><button class="btn danger" data-delete-exam="${esc(e.id)}">Supprimer</button></div></td></tr>`).join("")||'<tr><td colspan="5">Aucun examen créé.</td></tr>'}</tbody></table></div><div id="recordFormArea"></div><div id="examExtra"></div></div>`;
 $("createExam").onclick=()=>{const m=modules.find(x=>x.id==="examens");if(!m)return toast("Le module examens est introuvable.",true);recordForm(m,null)};
 $("pageContent").querySelectorAll("[data-edit-exam]").forEach(b=>b.onclick=()=>recordForm(modules.find(m=>m.id==="examens"),exams.find(x=>x.id===b.dataset.editExam)));
