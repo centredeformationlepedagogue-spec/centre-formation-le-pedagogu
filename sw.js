@@ -1,106 +1,57 @@
-const CACHE_NAME = "le-pedagogue-v4";
+importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
 
-const APP_FILES = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
-];
-
-self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(async cache => {
-      await Promise.all(
-        APP_FILES.map(async file => {
-          try {
-            await cache.add(file);
-          } catch (error) {
-            console.warn("Fichier non mis en cache :", file, error);
-          }
-        })
-      );
-    })
-  );
-
-  self.skipWaiting();
+firebase.initializeApp({
+  apiKey: "AIzaSyAhrtcVaEZ7oU-p4Ihzl0APX2ccXKi4jBU",
+  authDomain: "centre-de-formation-le-pe.firebaseapp.com",
+  projectId: "centre-de-formation-le-pe",
+  storageBucket: "centre-de-formation-le-pe.firebasestorage.app",
+  messagingSenderId: "11834103838",
+  appId: "1:11834103838:web:b82c994e78486cd313760f"
 });
 
-self.addEventListener("activate", event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys =>
-        Promise.all(
-          keys
-            .filter(key =>
-              key.startsWith("le-pedagogue-") &&
-              key !== CACHE_NAME
-            )
-            .map(key => caches.delete(key))
-        )
-      )
-      .then(() => self.clients.claim())
+const messaging = firebase.messaging();
+
+messaging.onBackgroundMessage((payload) => {
+  const notificationTitle =
+    payload.notification?.title ||
+    payload.data?.title ||
+    "Centre de Formation Le Pédagogue";
+
+  const notificationOptions = {
+    body:
+      payload.notification?.body ||
+      payload.data?.message ||
+      "Un nouveau contenu est disponible.",
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    tag: payload.data?.notificationId || "cflp-push",
+    renotify: true,
+    data: {
+      url: payload.data?.url || "./index.html"
+    }
+  };
+
+  return self.registration.showNotification(
+    notificationTitle,
+    notificationOptions
   );
 });
 
-self.addEventListener("fetch", event => {
-  const request = event.request;
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || "./index.html";
 
-  if (request.method !== "GET") return;
-
-  const url = new URL(request.url);
-
-  if (url.origin !== self.location.origin) return;
-
-  // Toujours demander la dernière version des pages HTML.
-  if (
-    request.mode === "navigate" ||
-    url.pathname.endsWith(".html") ||
-    url.pathname.endsWith("/")
-  ) {
-    event.respondWith(
-      fetch(request, { cache: "no-store" })
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-
-            caches.open(CACHE_NAME)
-              .then(cache => cache.put(request, copy))
-              .catch(console.warn);
-          }
-
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-
-          if (cached) return cached;
-
-          const index = await caches.match("./index.html");
-
-          return index || Response.error();
-        })
-    );
-
-    return;
-  }
-
-  // Pou lòt fichye yo, itilize rezo a an premye.
-  event.respondWith(
-    fetch(request)
-      .then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-
-          caches.open(CACHE_NAME)
-            .then(cache => cache.put(request, copy))
-            .catch(console.warn);
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ("focus" in client) {
+          return client.focus();
         }
-
-        return response;
-      })
-      .catch(async () => {
-        return (await caches.match(request)) || Response.error();
-      })
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
   );
 });
