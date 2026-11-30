@@ -918,7 +918,6 @@ await enregistrerTokenFCMCFLP(user.uid, true);
 await chargerNomsClasses();
 await chargerNomsUtilisateurs();
 buildNavigation();
-await calculerBadgesNotifications();
 await openPage("accueil");
 }catch(e){
 console.error(e);
@@ -1320,6 +1319,7 @@ async function marquerItemConsulte(sectionId, itemId) {
     console.warn("Erreur marquage item consulté", e);
   }
 }
+window.marquerItemConsulte = marquerItemConsulte;
 
 function buildNavigation(){
 const n=$("navigation");n.innerHTML="";
@@ -2300,8 +2300,19 @@ $("pageContent").querySelectorAll("[data-start]").forEach(b=>b.onclick=async()=>
 }
 
 async function renderTeacherExams(){
-const snap=isAdmin()?await getDocs(collection(db,"examens")):await getDocs(query(collection(db,"examens"),where("professeurId","==",currentUser.uid)));
-const exams=snap.docs.map(d=>({id:d.id,...d.data()}));
+let exams = [];
+if(isAdmin()){
+  const snap = await getDocs(collection(db,"examens"));
+  exams = snap.docs.map(d=>({id:d.id,...d.data()}));
+} else {
+  const [snapUid, snapId] = await Promise.all([
+    getDocs(query(collection(db,"examens"),where("professeurUid","==",currentUser.uid))),
+    getDocs(query(collection(db,"examens"),where("professeurId","==",currentUser.uid)))
+  ]);
+  const mapExams = new Map();
+  [...snapUid.docs, ...snapId.docs].forEach(d => mapExams.set(d.id, {id:d.id, ...d.data()}));
+  exams = [...mapExams.values()];
+}
 $("pageContent").innerHTML=`<div class="card"><div class="page-head"><div><h3>Gestion des examens</h3><p class="muted">QCU, questions ouvertes ou examen mélangé.</p></div><button id="createExam" class="btn primary">＋ Créer un examen</button></div><div class="notice">Ajoutez vos questions à l'aide du formulaire. Choisissez QCU pour des propositions avec une bonne réponse, ou question ouverte pour une réponse écrite. Les QCU sont corrigés automatiquement ; les questions ouvertes sont corrigées par le professeur.</div><div class="table-wrap"><table><thead><tr><th>Examen</th><th>Classe</th><th>Durée</th><th>Questions</th><th>Actions</th></tr></thead><tbody>${exams.map(e=>`<tr><td>${esc(e.titre)}</td><td>${esc(nomClasseLisible(e.classeId))}</td><td>${Number(e.dureeMinutes||30)} min</td><td>${parseQuestions(e).length}</td><td><div class="actions"><button class="btn secondary" data-edit-exam="${esc(e.id)}">Modifier</button><button class="btn primary" data-attempts="${esc(e.id)}">Tentatives</button><button class="btn danger" data-delete-exam="${esc(e.id)}">Supprimer</button></div></td></tr>`).join("")||'<tr><td colspan="5">Aucun examen créé.</td></tr>'}</tbody></table></div><div id="recordFormArea"></div><div id="examExtra"></div></div>`;
 $("createExam").onclick=()=>{const m=modules.find(x=>x.id==="examens");if(!m)return toast("Le module examens est introuvable.",true);recordForm(m,null)};
 $("pageContent").querySelectorAll("[data-edit-exam]").forEach(b=>b.onclick=()=>recordForm(modules.find(m=>m.id==="examens"),exams.find(x=>x.id===b.dataset.editExam)));
