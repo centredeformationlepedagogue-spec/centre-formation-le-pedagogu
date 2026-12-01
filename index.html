@@ -282,7 +282,8 @@ import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-ap
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut,sendEmailVerification,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import{getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,collection,getDocs,addDoc,serverTimestamp,query,where,onSnapshot,orderBy,limit}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import{getMessaging,getToken,onMessage,isSupported as isMessagingSupported}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
-
+// Sélecteur des éléments HTML
+const $ = id => document.getElementById(id);
 const firebaseConfig={
 apiKey:"AIzaSyAhrtcVaEZ7oU-p4Ihzl0APX2ccXKi4jBU",
 authDomain:"centre-de-formation-le-pe.firebaseapp.com",
@@ -419,7 +420,7 @@ function demareNotifikasyonCFLP(uid) {
 }
 const googleProvider=new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt:"select_account"});
-const $=id=>document.getElementById(id),stamp=()=>serverTimestamp();
+const stamp=()=>serverTimestamp();
 let currentUser=null,currentProfile=null,currentPage="accueil",installPrompt=null,timerInterval=null,activeExam=null,activeAttempt=null,answerCache={},saveQueue=Promise.resolve();
 
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
