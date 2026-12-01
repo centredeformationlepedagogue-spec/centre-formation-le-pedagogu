@@ -3863,9 +3863,7 @@ async function renderUsers(){
                           <option value="eleve" ${u.role==="eleve"?"selected":""}>Élève</option>
                           <option value="etudiant" ${u.role==="etudiant"?"selected":""}>Étudiant</option>
                           <option value="professeur" ${u.role==="professeur"?"selected":""}>Professeur</option>
-                          ${u.role==="administrateur"
-                            ? '<option value="administrateur" selected>Administrateur</option>'
-                            : ""}
+                         <option value="administrateur" ${u.role==="administrateur"?"selected":""}>Administrateur</option>
                         </select>
 
                         <button class="btn success"
@@ -4030,12 +4028,7 @@ async function renderUsers(){
             "Vous ne pouvez pas retirer votre propre accès ici.",true
           );
         }
-
-        if(role==="administrateur" && id!==currentUser.uid){
-          return toast(
-            "Le rôle administrateur ne peut pas être attribué depuis cette page.",true
-          );
-        }
+     
 
         try{
           await updateDoc(doc(db,"users",id),{
