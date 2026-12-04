@@ -1,6 +1,6 @@
 {
-  "name": "Centre Universel de Formation Paul lAngevin",
-"short_name": "CUF Paul lAngevin",
+  "name": "Centre Universel de Formation Paul LAngevin",
+"short_name": "CUF Paul LAngevin",
   "description": "Gestion universitaire et école professionnelle",
   "start_url": "./index.html",
   "scope": "./",
