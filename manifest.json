@@ -1,6 +1,6 @@
 {
-  "name": "Centre de Formation Le Pédagogue",
-  "short_name": "Le Pédagogue",
+  "name": "Centre Universel de Formation Paul l'Angevin",
+"short_name": "CUF Paul l'Angevin",
   "description": "Gestion universitaire et école professionnelle",
   "start_url": "./index.html",
   "scope": "./",
