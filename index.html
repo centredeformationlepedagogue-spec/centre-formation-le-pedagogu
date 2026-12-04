@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f3d91">
-<meta name="description" content="Centre de Formation Le Pédagogue">
-<title>Centre de Formation Le Pédagogue</title>
+<meta name="description" content="Centre Universel de Formation Paul l'Angevin">
+<title>Centre Universel de Formation Paul l'Angevin</title>
 <link rel="manifest" href="./manifest.json">
 <style>
 :root{--b:#0f3d91;--b2:#174ea6;--bg:#f3f6fc;--bd:#dce4f0;--txt:#17243a;--mut:#64748b;--green:#16834a;--red:#b42318}
@@ -186,7 +186,7 @@
 <section id="authScreen">
 <div class="auth-card">
 <img class="logo" src="./icon-192.png" alt="Logo" onerror="this.style.display='none'">
-<h1>Centre de Formation Le Pédagogue</h1>
+<h1>Centre Universel de Formation Paul l'Angevin</h1>
 <p>Gestion universitaire et école professionnelle</p>
 <div id="authMessage"></div>
 <form id="loginForm">
@@ -259,7 +259,7 @@
 
 <section id="app" class="hidden">
 <header class="topbar">
-<div class="brand"><img src="./icon-192.png" alt="" onerror="this.style.display='none'">Centre de Formation Le Pédagogue</div>
+<div class="brand"><img src="./icon-192.png" alt="" onerror="this.style.display='none'">Centre Universel de Formation Paul l'Angevin</div>
 <div class="top-actions"><span id="userInfo" class="user-info"></span><button id="notifPermBtn" class="btn secondary hidden">🔔 Activer les notifications</button><button id="installBtn" class="btn secondary">📲 Installer</button><button id="logoutBtn" class="btn danger">Déconnexion</button></div>
 </header>
 <div class="layout">
@@ -269,8 +269,8 @@
 <div id="pageContent"></div>
 <footer>
   <div style="margin-bottom:4px; font-weight:bold;">Kontakte administrasyon an</div>
-  <div style="margin-bottom:6px;">Imèl administratè: <a href="mailto:centredeformationlepedagogue@gmail.com" style="color:var(--b); text-decoration:underline;">centredeformationlepedagogue@gmail.com</a></div>
-  Centre de Formation Le Pédagogue · Espace académique
+  <div style="margin-bottom:6px;">Imèl administratè: <a href="mailto:Centre Universel de Formation Paul l'Angevin@gmail.com" style="color:var(--b); text-decoration:underline;">centredeformationlepedagogue@gmail.com</a></div>
+ Centre Universel de Formation Paul l'Angevin· Espace académique
 </footer>
 </main>
 </div>
@@ -3200,7 +3200,7 @@ async function renderBulletin(){
 
         <div id="printArea">
           <div class="notice">
-            <b>Centre de Formation Le Pédagogue</b><br>
+            <b>Centre Universel de Formation Paul l'Angevin</b><br>
             Bulletin officiel — ${esc(bulletin.anneeAcademique||"2026")}
           </div>
           <p><b>Élève :</b> ${esc(studentName)}</p>
@@ -4369,7 +4369,7 @@ async function renderBackup(){
 if(!isAdmin())return;
 $("pageContent").innerHTML='<div class="card"><h3>Sauvegarde JSON</h3><p>Exporter les collections Firestore accessibles à votre compte.</p><button id="exportBtn" class="btn primary">Exporter les données</button><div class="notice">Le fichier peut contenir des données personnelles. Conservez-le en sécurité.</div></div>';
 $("exportBtn").onclick=async()=>{
-const names=["users","etudiants","eleves","professeurs","departements","filieres","classes","matieres","cours","annees_academiques","affectations","inscriptions","devoirs","examens","tentatives_examens","notes_cours","remises","resultats","videos","documents","annonces","bulletins","statistiques","configuration"],backup={application:"Centre de Formation Le Pédagogue",projectId:firebaseConfig.projectId,exportedAt:new Date().toISOString(),collections:{}};
+const names=["users","etudiants","eleves","professeurs","departements","filieres","classes","matieres","cours","annees_academiques","affectations","inscriptions","devoirs","examens","tentatives_examens","notes_cours","remises","resultats","videos","documents","annonces","bulletins","statistiques","configuration"],backup={application:"Centre Universel de Formation Paul l'Angevin",projectId:firebaseConfig.projectId,exportedAt:new Date().toISOString(),collections:{}};
 try{for(const name of names){const s=await getDocs(collection(db,name));backup.collections[name]=s.docs.map(d=>({id:d.id,...d.data()}))}
 const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="sauvegarde-le-pedagogue-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);toast("Export terminé.")}
 catch(e){toast(friendly(e),true)}
@@ -4449,7 +4449,19 @@ $("installBtn").addEventListener("click", async () => {
   }catch(_){
     diagPwa = "\n⚠️ Vérifiez que manifest.json et sw.js sont bien déployés à la racine du site.";
   }
-  alert("L'invite d'installation automatique n'est pas encore déclenchée par votre navigateur.\n\nPour installer Centre de Formation Le Pédagogue sur Android :\n1. Ouvrez le site en HTTPS dans Google Chrome.\n2. Appuyez sur le menu ⋮ (en haut à droite).\n3. Sélectionnez « Installer l'application » ou « Ajouter à l'écran d'accueil »." + diagPwa);
+  if (deferredPrompt) {
+  deferredPrompt.prompt();
+
+  const choix = await deferredPrompt.userChoice;
+
+  if (choix.outcome === "accepted") {
+    console.log("Application installée.");
+  }
+
+  deferredPrompt = null;
+} else {
+  alert("L'installation n'est pas disponible pour le moment. Vérifiez que votre application est compatible PWA.");
+}
 });
 
 updateInstallButtonState();
