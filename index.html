@@ -309,7 +309,7 @@ function arreterEcouteAccueilEleve(){
   stopStudentDashboardListeners=[];
 }
 
-async function enregistrerTokenFCMCUFOPLA(uid, forcePrompt=false){
+async function enregistrerTokenFCMCFLP(uid, forcePrompt=false){
   if(!uid) return;
   try{
     const supported = await isMessagingSupported().catch(()=>false);
@@ -1079,7 +1079,7 @@ function demarrerNotificationsAutomatiquesCFLP() {
   if (!currentUser || !currentProfile) return;
   if (isAdmin()) return;
 
-  const collectionsCUFOPLA = [
+  const collectionsCFLP = [
     { nom: "cours", titre: "Nouveau cours", page: "cours" },
     { nom: "notes_cours", titre: "Nouvelle note de cours", page: "notes_cours" },
     { nom: "devoirs", titre: "Nouveau devoir", page: "devoirs" },
@@ -1094,7 +1094,7 @@ function demarrerNotificationsAutomatiquesCFLP() {
   const classIds = getUserClassIds();
   const cibles = getAllowedAnnonceCibles();
 
-  collectionsCUFOPLA.forEach(item => {
+  collectionsCFLP.forEach(item => {
     let queriesList = [];
 
     if (item.nom === "annonces") {
@@ -1489,7 +1489,7 @@ const studentPages=[
   "annonces",
   "cours",
   "devoirs",
-  "examens",
+  "examens", 
   "notes_cours",
   "remises",
   "resultats",
