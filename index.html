@@ -1064,7 +1064,7 @@ async function declencherNotificationApresPublication(collectionName, docId, dat
   }
 }
 
-let ecouteursContenusCUFOPLA = [];
+let ecouteursContenusCFLP = [];
 
 function arreterEcouteContenusCFLP() {
   ecouteursContenusCUFOPLA.forEach(stop => {
@@ -1094,7 +1094,7 @@ function demarrerNotificationsAutomatiquesCFLP() {
   const classIds = getUserClassIds();
   const cibles = getAllowedAnnonceCibles();
 
-  collectionsCFLP.forEach(item => {
+  collectionsCUFOPLA.forEach(item => {
     let queriesList = [];
 
     if (item.nom === "annonces") {
@@ -1173,7 +1173,7 @@ function demarrerNotificationsAutomatiquesCFLP() {
         console.warn("Surveillance " + item.nom + " ignorée :", error?.code || error);
       });
 
-      ecouteursContenusCFLP.push(stop);
+      ecouteursContenusCUFOPLA.push(stop);
     });
   });
 }
