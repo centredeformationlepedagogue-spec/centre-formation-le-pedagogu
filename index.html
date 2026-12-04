@@ -536,11 +536,11 @@ function approved(){return!!currentProfile&&(isAdmin()||(currentProfile.status==
 function roleName(r){return({administrateur:"Administrateur",professeur:"Professeur",eleve:"Élève",etudiant:"Étudiant"})[r]||r||"Utilisateur"}
 function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null}}
 
-// Helpers pour les critères de visibilité / règles Firestore
+// Helpers alignés sur les règles Firestore
 function isDocPublished(item){
   if(!item) return false;
   if(item.publie === false) return false;
-  if(String(item.statut || "").toLowerCase() === "brouillon") return false;
+  if(String(item.statut || "publie").toLowerCase() !== "publie") return false;
   return true;
 }
 
@@ -553,8 +553,8 @@ function getUserClassIds(){
 }
 
 function getAllowedAnnonceCibles(){
-  if(isStudent()) return ["tous", "eleves", "eleve", "etudiants", "etudiant"];
-  if(isProfessor()) return ["tous", "professeurs", "professeur"];
+  if(isStudent()) return ["tous", "eleves"];
+  if(isProfessor()) return ["tous", "professeurs"];
   return ["tous"];
 }
 
@@ -569,6 +569,15 @@ function mergeSnapshotsUnique(snapshots){
   return [...map.values()];
 }
 
+function buildStudentPublishedClassQueries(colName, classIds){
+  return classIds.map(cid => query(
+    collection(db, colName),
+    where("classeId", "==", cid),
+    where("statut", "==", "publie"),
+    where("publie", "==", true)
+  ));
+}
+
 async function fetchAccessibleCollectionRecords(colName){
   const uid = currentUser?.uid;
   if(!uid) return [];
@@ -578,36 +587,53 @@ async function fetchAccessibleCollectionRecords(colName){
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
 
-  if(["cours","devoirs","examens","videos","documents","notes_cours","horaires_cours","horaires_examens"].includes(colName)){
+  if(["cours","devoirs","examens","videos","documents","notes_cours"].includes(colName)){
     if(isStudent()){
       const classIds = getUserClassIds();
       if(classIds.length === 0) return [];
-      const snaps = await Promise.all(
-        classIds.map(cid => getDocs(query(collection(db, colName), where("classeId", "==", cid))))
-      );
-      return mergeSnapshotsUnique(snaps).filter(isDocPublished);
+      const queries = buildStudentPublishedClassQueries(colName, classIds);
+      const settled = await Promise.allSettled(queries.map(q => getDocs(q)));
+      const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
+      if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
+      return mergeSnapshotsUnique(validSnaps).filter(isDocPublished);
     }
 
     if(isProfessor()){
-      if(["horaires_cours","horaires_examens"].includes(colName)){
-        const classIds = getUserClassIds();
-        const queries = [
-          getDocs(query(collection(db, colName), where("professeurUid", "==", uid))),
-          getDocs(query(collection(db, colName), where("professeurId", "==", uid)))
-        ];
-        classIds.forEach(cid => {
-          queries.push(getDocs(query(collection(db, colName), where("classeId", "==", cid))));
-        });
-        const settled = await Promise.allSettled(queries);
-        const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
-        if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
-        return mergeSnapshotsUnique(validSnaps);
-      }
-
-      const settled = await Promise.allSettled([
+      const classIds = getUserClassIds();
+      const queries = [
         getDocs(query(collection(db, colName), where("professeurUid", "==", uid))),
         getDocs(query(collection(db, colName), where("professeurId", "==", uid)))
-      ]);
+      ];
+      classIds.forEach(cid => {
+        queries.push(getDocs(query(collection(db, colName), where("classeId", "==", cid))));
+      });
+      const settled = await Promise.allSettled(queries);
+      const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
+      if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
+      return mergeSnapshotsUnique(validSnaps);
+    }
+  }
+
+  if(["horaires_cours","horaires_examens"].includes(colName)){
+    const classIds = getUserClassIds();
+    if(isStudent()){
+      if(classIds.length === 0) return [];
+      const settled = await Promise.allSettled(
+        classIds.map(cid => getDocs(query(collection(db, colName), where("classeId", "==", cid))))
+      );
+      const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
+      if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
+      return mergeSnapshotsUnique(validSnaps);
+    }
+
+    if(isProfessor()){
+      const queries = [
+        getDocs(query(collection(db, colName), where("classeId", "==", "")))
+      ];
+      classIds.forEach(cid => {
+        queries.push(getDocs(query(collection(db, colName), where("classeId", "==", cid))));
+      });
+      const settled = await Promise.allSettled(queries);
       const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
       if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
       return mergeSnapshotsUnique(validSnaps);
@@ -616,10 +642,12 @@ async function fetchAccessibleCollectionRecords(colName){
 
   if(colName === "annonces"){
     const cibles = getAllowedAnnonceCibles();
-    const snaps = await Promise.all(
+    const settled = await Promise.allSettled(
       cibles.map(c => getDocs(query(collection(db, "annonces"), where("cible", "==", c))))
     );
-    return mergeSnapshotsUnique(snaps).filter(isDocPublished);
+    const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
+    if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
+    return mergeSnapshotsUnique(validSnaps);
   }
 
   if(colName === "remises"){
@@ -628,10 +656,15 @@ async function fetchAccessibleCollectionRecords(colName){
       return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     }
     if(isProfessor()){
-      const settled = await Promise.allSettled([
+      const classIds = getUserClassIds();
+      const queries = [
         getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
         getDocs(query(collection(db, "remises"), where("professeurId", "==", uid)))
-      ]);
+      ];
+      classIds.forEach(cid => {
+        queries.push(getDocs(query(collection(db, "remises"), where("classeId", "==", cid))));
+      });
+      const settled = await Promise.allSettled(queries);
       const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
       if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
       return mergeSnapshotsUnique(validSnaps);
@@ -644,10 +677,15 @@ async function fetchAccessibleCollectionRecords(colName){
       return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     }
     if(isProfessor()){
-      const settled = await Promise.allSettled([
+      const classIds = getUserClassIds();
+      const queries = [
         getDocs(query(collection(db, "resultats"), where("professeurUid", "==", uid))),
         getDocs(query(collection(db, "resultats"), where("professeurId", "==", uid)))
-      ]);
+      ];
+      classIds.forEach(cid => {
+        queries.push(getDocs(query(collection(db, "resultats"), where("classeId", "==", cid))));
+      });
+      const settled = await Promise.allSettled(queries);
       const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
       if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
       return mergeSnapshotsUnique(validSnaps);
@@ -664,10 +702,15 @@ async function fetchAccessibleCollectionRecords(colName){
       return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     }
     if(isProfessor()){
-      const settled = await Promise.allSettled([
+      const classIds = getUserClassIds();
+      const queries = [
         getDocs(query(collection(db, "bulletins"), where("professeurUid", "==", uid))),
         getDocs(query(collection(db, "bulletins"), where("professeurId", "==", uid)))
-      ]);
+      ];
+      classIds.forEach(cid => {
+        queries.push(getDocs(query(collection(db, "bulletins"), where("classeId", "==", cid))));
+      });
+      const settled = await Promise.allSettled(queries);
       const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
       if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
       return mergeSnapshotsUnique(validSnaps);
@@ -707,14 +750,33 @@ function parseGoogleDriveLink(rawUrl){
 
 let cacheNomsUtilisateurs = {};
 async function chargerNomsUtilisateurs() {
-  if(!isAdmin()) return;
+  if(!isAdmin() && !isProfessor()) return;
   try {
-    const snap = await getDocs(collection(db, "users"));
-    snap.docs.forEach(d => {
-      const data = d.data();
-      const nomComplet = [data.nom, data.prenom].filter(Boolean).join(" ") || data.displayName || data.email || d.id;
-      cacheNomsUtilisateurs[d.id] = nomComplet;
-    });
+    if(isAdmin()){
+      const snap = await getDocs(collection(db, "users"));
+      snap.docs.forEach(d => {
+        const data = d.data();
+        const nomComplet = [data.nom, data.prenom].filter(Boolean).join(" ") || data.displayName || data.email || d.id;
+        cacheNomsUtilisateurs[d.id] = nomComplet;
+      });
+    } else if(isProfessor()){
+      const classIds = getUserClassIds();
+      const queries = [getDocs(collection(db, "professeurs"))];
+      classIds.forEach(cid => {
+        queries.push(getDocs(query(collection(db, "etudiants"), where("classeId", "==", cid))));
+        queries.push(getDocs(query(collection(db, "eleves"), where("classeId", "==", cid))));
+      });
+      const settled = await Promise.allSettled(queries);
+      settled.forEach(res => {
+        if(res.status !== "fulfilled") return;
+        res.value.docs.forEach(d => {
+          const data = d.data();
+          const nomComplet = [data.nom, data.prenom].filter(Boolean).join(" ") || data.email || d.id;
+          cacheNomsUtilisateurs[d.id] = nomComplet;
+          if(data.uid) cacheNomsUtilisateurs[data.uid] = nomComplet;
+        });
+      });
+    }
   } catch(e) {
     console.warn("Impossible de charger les noms d'utilisateurs", e);
   }
@@ -799,8 +861,8 @@ async function creerNotificationDestinataire(recipientUid, payload) {
       recipientUid,
       senderUid: currentUser.uid,
       senderRole: currentProfile?.role || "",
-      title: payload.title || "Notification CFLP",
-      message: payload.message || "Un nouveau contenu est disponible.",
+      title: String(payload.title || "Notification CFLP").slice(0, 150),
+      message: String(payload.message || "Un nouveau contenu est disponible.").slice(0, 2000),
       contentId: contentId,
       type: typeContenu,
       page: payload.page || "accueil",
@@ -816,25 +878,54 @@ async function notifierClasse(classeId, titre, message, options = {}) {
   if (!classeId || !currentUser) return;
 
   try {
-    const utilisateurs = await getDocs(
-      query(
-        collection(db, "users"),
-        where("classeId", "==", classeId),
-        where("status", "==", "accepted")
-      )
-    );
+    if (isAdmin()) {
+      const utilisateurs = await getDocs(
+        query(
+          collection(db, "users"),
+          where("classeId", "==", classeId),
+          where("status", "==", "accepted")
+        )
+      );
 
-    for (const utilisateur of utilisateurs.docs) {
-      const data = utilisateur.data();
-      if (!["eleve", "etudiant"].includes(String(data.role || "").toLowerCase())) continue;
-      await creerNotificationDestinataire(utilisateur.id, {
-        title: titre,
-        message: message,
-        contentId: options.contentId || "",
-        type: options.type || "contenu",
-        page: options.page || "accueil",
-        classeId: classeId
+      for (const utilisateur of utilisateurs.docs) {
+        const data = utilisateur.data();
+        if (!["eleve", "etudiant"].includes(String(data.role || "").toLowerCase())) continue;
+        await creerNotificationDestinataire(utilisateur.id, {
+          title: titre,
+          message: message,
+          contentId: options.contentId || "",
+          type: options.type || "contenu",
+          page: options.page || "accueil",
+          classeId: classeId
+        }).catch(()=>{});
+      }
+    } else if (isProfessor()) {
+      // Selon les règles Firestore (section 6 & 25), un professeur ne peut pas requêter la collection /users
+      // ni notifier un élève hors de sa classe principale (myProfile().classeId). Les élèves reçoivent les
+      // notifications automatiques via leur écouteur temps réel sur les collections publiées.
+      const [etudSnap, elevSnap] = await Promise.allSettled([
+        getDocs(query(collection(db, "etudiants"), where("classeId", "==", classeId))),
+        getDocs(query(collection(db, "eleves"), where("classeId", "==", classeId)))
+      ]);
+      const recipientUids = new Set();
+      [etudSnap, elevSnap].forEach(res => {
+        if (res.status !== "fulfilled") return;
+        res.value.docs.forEach(d => {
+          const dt = d.data();
+          const targetUid = dt.uid || dt.userUid || dt.userId || "";
+          if (targetUid) recipientUids.add(targetUid);
+        });
       });
+      for (const recipientUid of recipientUids) {
+        await creerNotificationDestinataire(recipientUid, {
+          title: titre,
+          message: message,
+          contentId: options.contentId || "",
+          type: options.type || "contenu",
+          page: options.page || "accueil",
+          classeId: classeId
+        }).catch(()=>{});
+      }
     }
   } catch (error) {
     console.warn("Erreur notification classe :", error);
@@ -842,7 +933,7 @@ async function notifierClasse(classeId, titre, message, options = {}) {
 }
 
 async function notifierProfesseurs(titre, message, options = {}) {
-  if (!currentUser) return;
+  if (!currentUser || !isAdmin()) return;
   try {
     if (options.professeurUid) {
       await creerNotificationDestinataire(options.professeurUid, {
@@ -852,7 +943,7 @@ async function notifierProfesseurs(titre, message, options = {}) {
         type: options.type || "contenu",
         page: options.page || "accueil",
         classeId: options.classeId || ""
-      });
+      }).catch(()=>{});
       return;
     }
 
@@ -879,7 +970,7 @@ async function notifierProfesseurs(titre, message, options = {}) {
         type: options.type || "contenu",
         page: options.page || "accueil",
         classeId: options.classeId || ""
-      });
+      }).catch(()=>{});
     }
   } catch (error) {
     console.warn("Erreur notification professeurs :", error);
@@ -919,11 +1010,11 @@ async function declencherNotificationApresPublication(collectionName, docId, dat
         type: collectionName,
         page: info.page,
         classeId
-      });
+      }).catch(()=>{});
       return;
     }
 
-    if (collectionName === "annonces") {
+    if (collectionName === "annonces" && isAdmin()) {
       const cible = String(data.cible || "tous").toLowerCase();
       if (cible === "professeurs" || cible === "tous") {
         await notifierProfesseurs(info.titre, libelleContenu, {
@@ -932,7 +1023,7 @@ async function declencherNotificationApresPublication(collectionName, docId, dat
           page: info.page
         });
       }
-      if (cible.includes("eleve") || cible === "tous") {
+      if (cible === "eleves" || cible === "tous") {
         const elevesSnap = await getDocs(
           query(collection(db, "users"), where("status", "==", "accepted"))
         );
@@ -944,7 +1035,7 @@ async function declencherNotificationApresPublication(collectionName, docId, dat
               contentId: docId,
               type: collectionName,
               page: info.page
-            });
+            }).catch(()=>{});
           }
         }
       }
@@ -1010,12 +1101,24 @@ function demarrerNotificationsAutomatiquesCFLP() {
       queriesList = cibles.map(c => query(collection(db, "annonces"), where("cible", "==", c)));
     } else if (isStudent()) {
       if (classIds.length === 0) return;
-      queriesList = classIds.map(cid => query(collection(db, item.nom), where("classeId", "==", cid)));
+      if (["horaires_cours", "horaires_examens"].includes(item.nom)) {
+        queriesList = classIds.map(cid => query(collection(db, item.nom), where("classeId", "==", cid)));
+      } else {
+        queriesList = buildStudentPublishedClassQueries(item.nom, classIds);
+      }
     } else if (isProfessor()) {
-      queriesList = [
-        query(collection(db, item.nom), where("professeurUid", "==", currentUser.uid)),
-        query(collection(db, item.nom), where("professeurId", "==", currentUser.uid))
-      ];
+      if (["horaires_cours", "horaires_examens"].includes(item.nom)) {
+        queriesList = [
+          query(collection(db, item.nom), where("classeId", "==", "")),
+          ...classIds.map(cid => query(collection(db, item.nom), where("classeId", "==", cid)))
+        ];
+      } else {
+        queriesList = [
+          query(collection(db, item.nom), where("professeurUid", "==", currentUser.uid)),
+          query(collection(db, item.nom), where("professeurId", "==", currentUser.uid)),
+          ...classIds.map(cid => query(collection(db, item.nom), where("classeId", "==", cid)))
+        ];
+      }
     }
 
     queriesList.forEach(q => {
@@ -1040,7 +1143,7 @@ function demarrerNotificationsAutomatiquesCFLP() {
             continue;
           }
 
-          if (!isDocPublished(contenu)) {
+          if (isStudent() && !["horaires_cours", "horaires_examens", "annonces"].includes(item.nom) && !isDocPublished(contenu)) {
             continue;
           }
 
@@ -1055,7 +1158,7 @@ function demarrerNotificationsAutomatiquesCFLP() {
               page: item.page,
               classeId
             }).catch(()=>{});
-          } else if (isProfessor() && (contenu.professeurUid === currentUser.uid || contenu.professeurId === currentUser.uid || item.nom === "annonces")) {
+          } else if (isProfessor() && (contenu.professeurUid === currentUser.uid || contenu.professeurId === currentUser.uid || item.nom === "annonces" || ["horaires_cours", "horaires_examens"].includes(item.nom))) {
             await creerNotificationDestinataire(currentUser.uid, {
               title: item.titre,
               message: contenu.titre || contenu.nom || "Un nouvel élément est disponible.",
@@ -1457,7 +1560,7 @@ async function calculerBadgesNotifications() {
       
       let count = 0;
       items.forEach(item => {
-        if(!isAdmin() && !isDocPublished(item)) return;
+        if(!isAdmin() && !["horaires_cours","horaires_examens","annonces","remises","resultats"].includes(col) && !isDocPublished(item)) return;
         if(item.dateLimite){
           const fin = new Date(item.dateLimite).getTime();
           if(!isNaN(fin) && now > fin) return;
@@ -1568,8 +1671,8 @@ const STUDENT_HOME_RUBRIQUES = [
   { key: "documents", page: "documents", icon: "📄", title: "Documents", desc: "Supports pédagogiques et fichiers.", emptyMsg: "Aucun document disponible", collection: "documents", filterByClass: true },
   { key: "videos", page: "videos", icon: "🎬", title: "Vidéos", desc: "Capsules vidéo éducatives.", emptyMsg: "Aucune vidéo disponible", collection: "videos", filterByClass: true },
   { key: "annonces", page: "annonces", icon: "📢", title: "Annonces", desc: "Avis et communications officielles.", emptyMsg: "Aucune annonce disponible", collection: "annonces", isAnnonce: true },
-  { key: "horaire_cours", page: "horaire_cours", icon: "🗓️", title: "Horaire des cours", desc: "Emploi du temps des cours.", emptyMsg: "Aucun horaire de cours disponible", collection: "horaires_cours", filterByClass: true },
-  { key: "horaire_examens", page: "horaire_examens", icon: "📅", title: "Horaire des examens", desc: "Calendrier des évaluations.", emptyMsg: "Aucun horaire d'examen disponible", collection: "horaires_examens", filterByClass: true },
+  { key: "horaire_cours", page: "horaire_cours", icon: "🗓️", title: "Horaire des cours", desc: "Emploi du temps des cours.", emptyMsg: "Aucun horaire de cours disponible", collection: "horaires_cours", filterByClass: true, isSchedule: true },
+  { key: "horaire_examens", page: "horaire_examens", icon: "📅", title: "Horaire des examens", desc: "Calendrier des évaluations.", emptyMsg: "Aucun horaire d'examen disponible", collection: "horaires_examens", filterByClass: true, isSchedule: true },
   { key: "remises", page: "remises", icon: "📥", title: "Mes remises", desc: "Suivre mes devoirs envoyés.", emptyMsg: "Aucune remise disponible", collection: "remises", filterByStudent: true },
   { key: "resultats", page: "resultats", icon: "📊", title: "Mes résultats", desc: "Consulter mes notes publiées.", emptyMsg: "Aucun résultat disponible", collection: "resultats", filterByStudent: true },
   { key: "bulletin", page: "bulletin", icon: "🎓", title: "Mon bulletin", desc: "Consulter et imprimer mon bulletin.", emptyMsg: "Aucun bulletin disponible", collection: "bulletins", filterByStudent: true, onlyPublished: true }
@@ -1706,7 +1809,7 @@ if(isStudent()){
   const filterVisibleItems = (rub, docs) => {
     const now = Date.now();
     return docs.filter(item => {
-      if(!rub.filterByStudent && !isDocPublished(item)) return false;
+      if(!rub.filterByStudent && !rub.isAnnonce && !rub.isSchedule && !isDocPublished(item)) return false;
       if(rub.onlyPublished && item.publie !== true) return false;
 
       if(rub.isAnnonce){
@@ -1749,7 +1852,11 @@ if(isStudent()){
         rubriquesCol.forEach(r => updateTagCardUI(r, 0));
         return;
       }
-      queryList = classeIds.map(cid => query(collection(db, colName), where("classeId", "==", cid)));
+      if(sampleRub.isSchedule){
+        queryList = classeIds.map(cid => query(collection(db, colName), where("classeId", "==", cid)));
+      }else{
+        queryList = buildStudentPublishedClassQueries(colName, classeIds);
+      }
     }else if(sampleRub.isAnnonce){
       queryList = getAllowedAnnonceCibles().map(c => query(collection(db, "annonces"), where("cible", "==", c)));
     }
@@ -1799,15 +1906,7 @@ function canAddModule(id){
   if(id==="annonces") return isAdmin();
   return isAdmin()
     || (
-      ["devoirs","examens","notes_cours","videos","documents"].includes(id)
-      && role === "professeur"
-    )
-    || (
-      id === "remises"
-      && role === "professeur"
-    )
-    || (
-      id === "resultats"
+      ["devoirs","examens","notes_cours","videos","documents","remises","resultats"].includes(id)
       && role === "professeur"
     );
 }
@@ -1817,11 +1916,7 @@ function canEditModule(id){
   if(id==="annonces") return isAdmin();
   return isAdmin()
     || (
-      ["devoirs","examens","notes_cours","remises","videos","documents"].includes(id)
-      && role === "professeur"
-    )
-    || (
-      id === "resultats"
+      ["devoirs","examens","notes_cours","remises","videos","documents","resultats"].includes(id)
       && role === "professeur"
     );
 }
@@ -1967,7 +2062,7 @@ async function renderModule(m){
                           : ""
                       }
                       ${
-                        ownsRecord
+                        canEdit && ownsRecord
                           ? `<button class="btn danger"
                                data-del="${esc(r.id)}">Supprimer</button>`
                           : ""
@@ -2048,7 +2143,7 @@ async function renderModule(m){
     .forEach(b=>{
       b.onclick = async()=>{
         const record = records.find(r=>r.id===b.dataset.del);
-        if(!isAdmin() && (!record || (record.professeurUid!==currentUser?.uid && record.professeurId!==currentUser?.uid && record.etudiantId!==currentUser?.uid))){
+        if(!isAdmin() && (!record || (record.professeurUid!==currentUser?.uid && record.professeurId!==currentUser?.uid))){
           toast("Action non autorisée.", true);
           return;
         }
@@ -2170,8 +2265,6 @@ async function ouvrirSoumissionDevoir(devoir){
     let contenu = "";
     let reponsesObj = {};
     let scoreQCM = 0;
-    let maxQCM = 0;
-    let hasWritten = false;
 
     if(hasQuestions){
       qs.forEach((q,i)=>{
@@ -2179,12 +2272,9 @@ async function ouvrirSoumissionDevoir(devoir){
         reponsesObj[i] = v;
         if(q.type==="qcm"){
           const pts = Number(q.points)||1;
-          maxQCM += pts;
           if(v.toLowerCase() === String(q.correctAnswer||"").trim().toLowerCase()){
             scoreQCM += pts;
           }
-        }else if(q.type==="ecrit"){
-          hasWritten = true;
         }
       });
       contenu = JSON.stringify(reponsesObj);
@@ -2284,7 +2374,7 @@ try {
     const affSnap = await getDocs(query(collection(db, "affectations"), where("professeurUid", "==", currentUser.uid)));
     const classIds = [...new Set([
       ...affSnap.docs.map(d => d.data().classeId),
-      ...(Array.isArray(currentProfile?.classIds) ? currentProfile.classIds : [])
+      ...getUserClassIds()
     ].filter(Boolean))];
     if (classIds.length > 0) {
       classesDisponibles = classesDisponibles.filter(c => classIds.includes(c.id) || classIds.includes(c.code));
@@ -2461,7 +2551,10 @@ try{
   $("pageContent").innerHTML=`<div class="card"><h3>Gestion des examens</h3><div class="message error">Impossible de charger les examens : ${esc(friendly(e))}</div></div>`;
   return;
 }
-$("pageContent").innerHTML=`<div class="card"><div class="page-head"><div><h3>Gestion des examens</h3><p class="muted">QCU, questions ouvertes ou examen mélangé.</p></div><button id="createExam" class="btn primary">＋ Créer un examen</button></div><div class="notice">Ajoutez vos questions à l'aide du formulaire. Choisissez QCU pour des propositions avec une bonne réponse, ou question ouverte pour une réponse écrite. Les QCU sont corrigés automatiquement ; les questions ouvertes sont corrigées par le professeur.</div><div class="table-wrap"><table><thead><tr><th>Examen</th><th>Classe</th><th>Durée</th><th>Questions</th><th>Actions</th></tr></thead><tbody>${exams.map(e=>`<tr><td>${esc(e.titre)}</td><td>${esc(nomClasseLisible(e.classeId))}</td><td>${Number(e.dureeMinutes||30)} min</td><td>${parseQuestions(e).length}</td><td><div class="actions"><button class="btn secondary" data-edit-exam="${esc(e.id)}">Modifier</button><button class="btn primary" data-attempts="${esc(e.id)}">Tentatives</button><button class="btn danger" data-delete-exam="${esc(e.id)}">Supprimer</button></div></td></tr>`).join("")||'<tr><td colspan="5">Aucun examen créé.</td></tr>'}</tbody></table></div><div id="recordFormArea"></div><div id="examExtra"></div></div>`;
+$("pageContent").innerHTML=`<div class="card"><div class="page-head"><div><h3>Gestion des examens</h3><p class="muted">QCU, questions ouvertes ou examen mélangé.</p></div><button id="createExam" class="btn primary">＋ Créer un examen</button></div><div class="notice">Ajoutez vos questions à l'aide du formulaire. Choisissez QCU pour des propositions avec une bonne réponse, ou question ouverte pour une réponse écrite. Les QCU sont corrigés automatiquement ; les questions ouvertes sont corrigées par le professeur.</div><div class="table-wrap"><table><thead><tr><th>Examen</th><th>Classe</th><th>Durée</th><th>Questions</th><th>Actions</th></tr></thead><tbody>${exams.map(e=>{
+  const canManageExam = isAdmin() || e.professeurUid===currentUser?.uid || e.professeurId===currentUser?.uid;
+  return `<tr><td>${esc(e.titre)}</td><td>${esc(nomClasseLisible(e.classeId))}</td><td>${Number(e.dureeMinutes||30)} min</td><td>${parseQuestions(e).length}</td><td><div class="actions">${canManageExam?`<button class="btn secondary" data-edit-exam="${esc(e.id)}">Modifier</button>`:""}<button class="btn primary" data-attempts="${esc(e.id)}">Tentatives</button>${canManageExam?`<button class="btn danger" data-delete-exam="${esc(e.id)}">Supprimer</button>`:""}</div></td></tr>`;
+}).join("")||'<tr><td colspan="5">Aucun examen créé.</td></tr>'}</tbody></table></div><div id="recordFormArea"></div><div id="examExtra"></div></div>`;
 $("createExam").onclick=()=>{const m=modules.find(x=>x.id==="examens");if(!m)return toast("Le module examens est introuvable.",true);recordForm(m,null)};
 $("pageContent").querySelectorAll("[data-edit-exam]").forEach(b=>b.onclick=()=>recordForm(modules.find(m=>m.id==="examens"),exams.find(x=>x.id===b.dataset.editExam)));
 $("pageContent").querySelectorAll("[data-delete-exam]").forEach(b=>b.onclick=async()=>{if(confirm("Supprimer cet examen ?"))try{await deleteDoc(doc(db,"examens",b.dataset.deleteExam));toast("Examen supprimé.");await renderExams()}catch(e){toast(friendly(e),true)}});
@@ -2471,10 +2564,16 @@ $("pageContent").querySelectorAll("[data-attempts]").forEach(b=>b.onclick=()=>sh
 async function showAttempts(exam){
 const area=$("examExtra");area.innerHTML='<div class="card">Chargement des tentatives…</div>';
 try{
-const qAttempts = isAdmin()
-  ? query(collection(db,"tentatives_examens"),where("examenId","==",exam.id))
-  : query(collection(db,"tentatives_examens"),where("examenId","==",exam.id),where("professeurUid","==",currentUser.uid));
-const snap=await getDocs(qAttempts),rows=snap.docs.map(d=>({id:d.id,...d.data()}));
+const queries = isAdmin()
+  ? [getDocs(query(collection(db,"tentatives_examens"),where("examenId","==",exam.id)))]
+  : [
+      getDocs(query(collection(db,"tentatives_examens"),where("examenId","==",exam.id),where("professeurUid","==",currentUser.uid))),
+      ...(exam.classeId ? [getDocs(query(collection(db,"tentatives_examens"),where("examenId","==",exam.id),where("classeId","==",exam.classeId)))] : [])
+    ];
+const settled = await Promise.allSettled(queries);
+const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
+if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
+const rows = mergeSnapshotsUnique(validSnaps);
 area.innerHTML=`<div class="card"><h3>Tentatives — ${esc(exam.titre)}</h3><div class="table-wrap"><table><thead><tr><th>Élève</th><th>Réponses remises</th><th>Note</th><th>Statut</th><th>Action</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(nomUtilisateurLisible(a.etudiantId)||a.etudiantEmail||a.etudiantId)}</td><td>${formatAnswersHtml(a.reponses, exam)}</td><td>${Number(a.noteObtenue||0)} / ${Number(a.noteMax||exam.noteMax||0)}</td><td>${esc(a.statut||"—")}</td><td>${a.statut==="termine"&&a.correctionManuelle?`<button class="btn primary" data-grade="${esc(a.id)}">Corriger</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">Aucune tentative.</td></tr>'}</tbody></table></div><div id="gradeArea"></div></div>`;
 area.querySelectorAll("[data-grade]").forEach(b=>b.onclick=()=>gradeAttempt(rows.find(a=>a.id===b.dataset.grade),exam))
 }catch(e){area.innerHTML=`<div class="notice">${esc(friendly(e))}</div>`}
@@ -2855,7 +2954,7 @@ try {
 
     const classIds = [...new Set([
       ...affSnap.docs.map(d => d.data().classeId),
-      ...(Array.isArray(currentProfile?.classIds) ? currentProfile.classIds : [])
+      ...getUserClassIds()
     ].filter(Boolean))];
 
     if (classIds.length > 0) {
@@ -3172,7 +3271,7 @@ async function loadTeacherAdminBulletins(){
                   <div class="actions">
                     <button class="btn secondary" data-edit-bulletin="${esc(b.id)}">Modifier</button>
                     ${isAdmin()?`<button class="btn ${b.publie?'danger':'success'}" data-toggle-pub="${esc(b.id)}" data-current-pub="${!!b.publie}">${b.publie?'Retirer':'Publier'}</button>`:""}
-                    <button class="btn danger" data-del-bulletin="${esc(b.id)}">Supprimer</button>
+                    ${isAdmin()?`<button class="btn danger" data-del-bulletin="${esc(b.id)}">Supprimer</button>`:""}
                   </div>
                 </td>
               </tr>
@@ -3231,14 +3330,25 @@ async function openBulletinForm(b){
     if(isAdmin()){
       const us=await getDocs(collection(db,"users"));
       students=us.docs.map(d=>({id:d.id,...d.data()})).filter(u=>["eleve","etudiant"].includes(u.role));
-    }else{
-      const [s1, s2] = await Promise.all([
-        getDocs(query(collection(db,"users"), where("role","==","eleve"))),
-        getDocs(query(collection(db,"users"), where("role","==","etudiant")))
-      ]);
-      students = mergeSnapshotsUnique([s1, s2]);
+    }else if(isProfessor()){
+      // Selon la section 6 des règles Firestore, seul l'admin peut lister /users.
+      // Le professeur lit les dossiers /etudiants et /eleves de ses classes assignées (section 9).
+      const classIds = getUserClassIds();
+      const queries = [];
+      classIds.forEach(cid => {
+        queries.push(getDocs(query(collection(db,"etudiants"), where("classeId","==",cid))));
+        queries.push(getDocs(query(collection(db,"eleves"), where("classeId","==",cid))));
+      });
+      const settled = await Promise.allSettled(queries);
+      const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
+      students = mergeSnapshotsUnique(validSnaps).map(s => ({
+        ...s,
+        id: s.uid || s.userUid || s.userId || s.id
+      }));
     }
-  }catch(e){}
+  }catch(e){
+    console.warn("Erreur chargement élèves bulletin :", e);
+  }
 
   area.innerHTML=`
     <div class="card" style="border:2px solid var(--bd)">
@@ -3247,10 +3357,14 @@ async function openBulletinForm(b){
         <div class="form-grid">
           <div class="field">
             <label>Élève ou Étudiant *</label>
-            <select name="etudiantId" required>
-              <option value="">Sélectionner un élève</option>
-              ${students.map(s=>`<option value="${esc(s.id)}" ${b?.etudiantId===s.id?"selected":""}>${esc([s.nom,s.prenom].filter(Boolean).join(" ")||(s.email||s.id))}</option>`)}
-            </select>
+            ${students.length > 0 ? `
+              <select name="etudiantId" required>
+                <option value="">Sélectionner un élève</option>
+                ${students.map(s=>`<option value="${esc(s.id)}" ${b?.etudiantId===s.id?"selected":""}>${esc([s.nom,s.prenom].filter(Boolean).join(" ")||(s.email||s.id))}</option>`).join("")}
+              </select>
+            ` : `
+              <input name="etudiantId" value="${esc(b?.etudiantId||"")}" required placeholder="Identifiant (UID) de l'élève">
+            `}
           </div>
           <div class="field">
             <label>Classe *</label>
@@ -3347,7 +3461,7 @@ function scheduleTeacherName(id){
 }
 
 function scheduleCanManage(page,r){
-  // Strictement réservé à l'administrateur (les professeurs ne peuvent ni créer, ni modifier, ni supprimer les horaires)
+  // Strictement réservé à l'administrateur (les professeurs et élèves sont en lecture seule)
   return isAdmin();
 }
 
@@ -4179,6 +4293,7 @@ async function renderUsers(){
               ];
 
               await updateDoc(doc(db, "users", professeurUid), {
+                classeId: professeur.classeId || classeId,
                 classIds: nouvellesClasses,
                 updatedAt: stamp()
               });
@@ -4190,7 +4305,7 @@ async function renderUsers(){
               type: "affectations",
               page: "accueil",
               classeId
-            });
+            }).catch(()=>{});
             toast("Klas la afekte ak pwofesè a.");
             await renderUsers();
           } catch (e) {
@@ -4261,11 +4376,14 @@ catch(e){toast(friendly(e),true)}
 }
 }
 
+function isStandaloneMode(){
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
 function updateInstallButtonState(){
   const btn = $("installBtn");
   if(!btn) return;
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-  if(standalone){
+  if(isStandaloneMode()){
     btn.textContent = "✓ Application installée";
     btn.disabled = true;
     return;
@@ -4292,8 +4410,7 @@ window.addEventListener("appinstalled", () => {
 
 $("installBtn").addEventListener("click", async () => {
   const btn = $("installBtn");
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-  if(standalone){
+  if(isStandaloneMode()){
     updateInstallButtonState();
     toast("L'application est déjà installée sur cet appareil.");
     return;
@@ -4323,7 +4440,16 @@ $("installBtn").addEventListener("click", async () => {
     alert("Pour installer l'application sur iPhone ou iPad : ouvrez le site dans Safari, appuyez sur Partager, puis sur « Sur l'écran d'accueil ».");
     return;
   }
-  alert("L'invite d'installation automatique n'est pas encore déclenchée par votre navigateur.\n\nPour installer Centre de Formation Le Pédagogue sur Android :\n1. Ouvrez le site en HTTPS dans Google Chrome.\n2. Appuyez sur le menu ⋮ (en haut à droite).\n3. Sélectionnez « Installer l'application » ou « Ajouter à l'écran d'accueil ».\n\nAssurez-vous que manifest.json, sw.js et les icônes PWA sont accessibles à la racine du site.");
+  let diagPwa = "";
+  try{
+    const mRes = await fetch("./manifest.json", { cache: "no-store" });
+    if(!mRes.ok){
+      diagPwa = "\n⚠️ Attention : le fichier manifest.json n'est pas accessible sur ce serveur (HTTP " + mRes.status + ").";
+    }
+  }catch(_){
+    diagPwa = "\n⚠️ Vérifiez que manifest.json et sw.js sont bien déployés à la racine du site.";
+  }
+  alert("L'invite d'installation automatique n'est pas encore déclenchée par votre navigateur.\n\nPour installer Centre de Formation Le Pédagogue sur Android :\n1. Ouvrez le site en HTTPS dans Google Chrome.\n2. Appuyez sur le menu ⋮ (en haut à droite).\n3. Sélectionnez « Installer l'application » ou « Ajouter à l'écran d'accueil »." + diagPwa);
 });
 
 updateInstallButtonState();
