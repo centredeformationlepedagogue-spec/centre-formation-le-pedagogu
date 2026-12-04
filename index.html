@@ -1067,14 +1067,14 @@ async function declencherNotificationApresPublication(collectionName, docId, dat
 let ecouteursContenusCFLP = [];
 
 function arreterEcouteContenusCFLP() {
-  ecouteursContenusCUFOPLA.forEach(stop => {
+  ecouteursContenusCFLP.forEach(stop => {
     try{ if(typeof stop === "function") stop(); }catch(e){}
   });
-  ecouteursContenusCUFOPLA = [];
+  ecouteursContenusCFLP = [];
 }
 
 function demarrerNotificationsAutomatiquesCFLP() {
-  arreterEcouteContenusCUFOPLA();
+  arreterEcouteContenusCFLP();
 
   if (!currentUser || !currentProfile) return;
   if (isAdmin()) return;
@@ -1173,7 +1173,7 @@ function demarrerNotificationsAutomatiquesCFLP() {
         console.warn("Surveillance " + item.nom + " ignorée :", error?.code || error);
       });
 
-      ecouteursContenusCUFOPLA.push(stop);
+      ecouteursContenusCFLP.push(stop);
     });
   });
 }
