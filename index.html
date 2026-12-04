@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f3d91">
-<meta name="description" content="Centre Universel de Formation Paul lAngevin">
-<title>Centre Universel de Formation Paul lAngevin</title>
+<meta name="description" content="Centre Universel de Formation Paul LAngevin">
+<title>Centre Universel de Formation Paul LAngevin</title>
 <link rel="manifest" href="./manifest.json">
 <style>
 :root{--b:#0f3d91;--b2:#174ea6;--bg:#f3f6fc;--bd:#dce4f0;--txt:#17243a;--mut:#64748b;--green:#16834a;--red:#b42318}
@@ -148,7 +148,7 @@
   }
 }
    
-/* Notification CFLP */
+/* Notification CUFOPLA */
 #cflp-notification {
   display: none;
   position: fixed;
@@ -165,7 +165,7 @@
   font-family: Arial, sans-serif;
 }
 
-#cflp-notification button {
+#cufopla-notification button {
   float: right;
   border: none;
   background: transparent;
@@ -177,16 +177,16 @@
 </head>
 <body>
    <div id="cufopla-notification">
-  <button onclick="document.getElementById('cflp-notification').style.display='none'">×</button>
-  <strong>🔔 Notification CFLP</strong>
-  <p id="cflp-notification-message">
+  <button onclick="document.getElementById('cufopla-notification').style.display='none'">×</button>
+  <strong>🔔 Notification cufopla</strong>
+  <p id="cufopla-notification-message">
     Vous avez reçu une nouvelle notification.
   </p>
 </div>
 <section id="authScreen">
 <div class="auth-card">
 <img class="logo" src="./icon-192.png" alt="Logo" onerror="this.style.display='none'">
-<h1>Centre Universel de Formation Paul lAngevin</h1>
+<h1>Centre Universel de Formation Paul LAngevin</h1>
 <p>Gestion universitaire et école professionnelle</p>
 <div id="authMessage"></div>
 <form id="loginForm">
@@ -269,8 +269,8 @@
 <div id="pageContent"></div>
 <footer>
   <div style="margin-bottom:4px; font-weight:bold;">Kontakte administrasyon an</div>
-  <div style="margin-bottom:6px;">Imèl administratè: <a href="mailto:Centre Universel de Formation Paul lAngevin@gmail.com" style="color:var(--b); text-decoration:underline;">centredeformationlepedagogue@gmail.com</a></div>
- Centre Universel de Formation Paul lAngevin· Espace académique
+  <div style="margin-bottom:6px;">Imèl administratè: <a href="mailto:Centre Universel de Formation Paul LAngevin@gmail.com" style="color:var(--b); text-decoration:underline;">centredeformationlepedagogue@gmail.com</a></div>
+ Centre Universel de Formation Paul LAngevin· Espace académique
 </footer>
 </main>
 </div>
@@ -309,7 +309,7 @@ function arreterEcouteAccueilEleve(){
   stopStudentDashboardListeners=[];
 }
 
-async function enregistrerTokenFCMCFLP(uid, forcePrompt=false){
+async function enregistrerTokenFCMCUFOPLA(uid, forcePrompt=false){
   if(!uid) return;
   try{
     const supported = await isMessagingSupported().catch(()=>false);
@@ -361,7 +361,7 @@ async function enregistrerTokenFCMCFLP(uid, forcePrompt=false){
         platform: navigator.userAgent || "web",
         updatedAt: stamp()
       }, { merge: true });
-      localStorage.setItem("cflp_fcm_token_" + uid, token);
+      localStorage.setItem("cufopla_fcm_token_" + uid, token);
     }
 
     if(!fcmForegroundUnsub && messagingInstance){
@@ -404,7 +404,7 @@ function demareNotifikasyonCFLP(uid) {
         const data = change.doc.data();
 
         if (data.lu !== true) {
-          window.afficherNotificationCFLP(
+          window.afficherNotificationcufopla(
             data.title + ": " + data.message
           );
           updateDoc(doc(db, "notifications", uid, "items", change.doc.id), {
@@ -1064,22 +1064,22 @@ async function declencherNotificationApresPublication(collectionName, docId, dat
   }
 }
 
-let ecouteursContenusCFLP = [];
+let ecouteursContenusCUFOPLA = [];
 
 function arreterEcouteContenusCFLP() {
-  ecouteursContenusCFLP.forEach(stop => {
+  ecouteursContenusCUFOPLA.forEach(stop => {
     try{ if(typeof stop === "function") stop(); }catch(e){}
   });
-  ecouteursContenusCFLP = [];
+  ecouteursContenusCUFOPLA = [];
 }
 
 function demarrerNotificationsAutomatiquesCFLP() {
-  arreterEcouteContenusCFLP();
+  arreterEcouteContenusCUFOPLA();
 
   if (!currentUser || !currentProfile) return;
   if (isAdmin()) return;
 
-  const collectionsCFLP = [
+  const collectionsCUFOPLA = [
     { nom: "cours", titre: "Nouveau cours", page: "cours" },
     { nom: "notes_cours", titre: "Nouvelle note de cours", page: "notes_cours" },
     { nom: "devoirs", titre: "Nouveau devoir", page: "devoirs" },
@@ -4478,8 +4478,8 @@ catch(error){console.error("Erreur Service Worker :",error)}
 }
 
 window.afficherNotificationCUFOPLA = function(message) {
-  const notification = document.getElementById("cflp-notification");
-  const texte = document.getElementById("cflp-notification-message");
+  const notification = document.getElementById("cufopla-notification");
+  const texte = document.getElementById("cufopla-notification-message");
 
   if (notification && texte) {
     texte.textContent = message;
