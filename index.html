@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f3d91">
-<meta name="description" content="Centre Universel de Formation Paul l'Angevin">
-<title>Centre Universel de Formation Paul l'Angevin</title>
+<meta name="description" content="Centre Universel de Formation Paul lAngevin">
+<title>Centre Universel de Formation Paul lAngevin</title>
 <link rel="manifest" href="./manifest.json">
 <style>
 :root{--b:#0f3d91;--b2:#174ea6;--bg:#f3f6fc;--bd:#dce4f0;--txt:#17243a;--mut:#64748b;--green:#16834a;--red:#b42318}
@@ -176,7 +176,7 @@
 </style>
 </head>
 <body>
-   <div id="cflp-notification">
+   <div id="cufopla-notification">
   <button onclick="document.getElementById('cflp-notification').style.display='none'">×</button>
   <strong>🔔 Notification CFLP</strong>
   <p id="cflp-notification-message">
@@ -186,7 +186,7 @@
 <section id="authScreen">
 <div class="auth-card">
 <img class="logo" src="./icon-192.png" alt="Logo" onerror="this.style.display='none'">
-<h1>Centre Universel de Formation Paul l'Angevin</h1>
+<h1>Centre Universel de Formation Paul lAngevin</h1>
 <p>Gestion universitaire et école professionnelle</p>
 <div id="authMessage"></div>
 <form id="loginForm">
@@ -269,8 +269,8 @@
 <div id="pageContent"></div>
 <footer>
   <div style="margin-bottom:4px; font-weight:bold;">Kontakte administrasyon an</div>
-  <div style="margin-bottom:6px;">Imèl administratè: <a href="mailto:Centre Universel de Formation Paul l'Angevin@gmail.com" style="color:var(--b); text-decoration:underline;">centredeformationlepedagogue@gmail.com</a></div>
- Centre Universel de Formation Paul l'Angevin· Espace académique
+  <div style="margin-bottom:6px;">Imèl administratè: <a href="mailto:Centre Universel de Formation Paul lAngevin@gmail.com" style="color:var(--b); text-decoration:underline;">centredeformationlepedagogue@gmail.com</a></div>
+ Centre Universel de Formation Paul lAngevin· Espace académique
 </footer>
 </main>
 </div>
@@ -4477,7 +4477,7 @@ catch(error){console.error("Erreur Service Worker :",error)}
 });
 }
 
-window.afficherNotificationCFLP = function(message) {
+window.afficherNotificationCUFOPLA = function(message) {
   const notification = document.getElementById("cflp-notification");
   const texte = document.getElementById("cflp-notification-message");
 
