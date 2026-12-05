@@ -149,7 +149,7 @@
 }
    
 /* Notification CUFOPLA */
-#cflp-notification {
+#cufopla-notification {
   display: none;
   position: fixed;
   top: 15px;
@@ -404,7 +404,7 @@ function demareNotifikasyonCFLP(uid) {
         const data = change.doc.data();
 
         if (data.lu !== true) {
-          window.afficherNotificationcufopla(
+          window.afficherNotificationCFPL(
             data.title + ": " + data.message
           );
           updateDoc(doc(db, "notifications", uid, "items", change.doc.id), {
@@ -4477,27 +4477,22 @@ catch(error){console.error("Erreur Service Worker :",error)}
 });
 }
 
-
 window.afficherNotificationCFLP = function(message) {
-  const notification = document.getElementById("cflp-notification");
-  const messageElement = document.getElementById("cflp-notification-message");
+  const notification = document.getElementById("cufopla-notification");
+  const messageElement = document.getElementById("cufopla-notification-message");
 
   if (!notification || !messageElement) return;
 
   clearTimeout(window.timerNotificationCFLP);
 
-  messageElement.textContent = message || "Vous avez reçu une nouvelle notification.";
+  messageElement.textContent =
+    message || "Vous avez reçu une nouvelle notification.";
 
-  const titre = notification.querySelector("h3");
-  if (titre) titre.textContent = "🔔 Notification CUFOPLA";
-
-  notification.style.display = "block";
+  notification.style.setProperty("display", "block", "important");
 
   window.timerNotificationCFLP = setTimeout(() => {
-    notification.style.display = "none";
+    notification.style.setProperty("display", "none", "important");
   }, 8000);
-};
-
 };
 </script>
 </body>
