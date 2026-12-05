@@ -3958,7 +3958,7 @@ async function renderUsers(){
       getDocs(collection(db,"inscriptions")),
       getDocs(collection(db,"etudiants")),
       getDocs(collection(db,"eleves"))
-    ]);
+    ]); 
 
     const users = usersSnap.docs.map(d=>({id:d.id,...d.data()}));
     const classes = classesSnap.docs.map(d=>({id:d.id,...d.data()}));
@@ -4477,18 +4477,27 @@ catch(error){console.error("Erreur Service Worker :",error)}
 });
 }
 
-window.afficherNotificationCUFOPLA = function(message) {
-  const notification = document.getElementById("cufopla-notification");
-  const texte = document.getElementById("cufopla-notification-message");
 
-  if (notification && texte) {
-    texte.textContent = message;
-    notification.style.display = "block";
+window.afficherNotificationCFLP = function(message) {
+  const notification = document.getElementById("cflp-notification");
+  const messageElement = document.getElementById("cflp-notification-message");
 
-    setTimeout(function() {
-      notification.style.display = "none";
-    }, 8000);
-  }
+  if (!notification || !messageElement) return;
+
+  clearTimeout(window.timerNotificationCFLP);
+
+  messageElement.textContent = message || "Vous avez reçu une nouvelle notification.";
+
+  const titre = notification.querySelector("h3");
+  if (titre) titre.textContent = "🔔 Notification CUFOPLA";
+
+  notification.style.display = "block";
+
+  window.timerNotificationCFLP = setTimeout(() => {
+    notification.style.display = "none";
+  }, 8000);
+};
+
 };
 </script>
 </body>
