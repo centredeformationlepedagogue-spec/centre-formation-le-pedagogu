@@ -3,12 +3,12 @@ importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
 
 firebase.initializeApp({
-  apiKey: "METE_API_KEY_OU",
+  apiKey: "AIzaSyAhrtcVaEZ7oU-p4Ihzl0APX2ccXKi4jBU",
   authDomain: "centre-de-formation-le-pe.firebaseapp.com",
   projectId: "centre-de-formation-le-pe",
-  storageBucket: "centre-de-formation-le-pe.appspot.com",
-  messagingSenderId: "METE_SENDER_ID_OU",
-  appId: "METE_APP_ID_OU"
+  storageBucket: "centre-de-formation-le-pe.firebasestorage.app",
+  messagingSenderId: "11834103838",
+  appId: "1:11834103838:web:b82c994e78486cd313760f"
 });
 
 const messaging = firebase.messaging();
@@ -36,23 +36,7 @@ messaging.onBackgroundMessage((payload) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const page = event.notification.data?.page || "";
-  const targetUrl = page
-    ? `./index.html#${encodeURIComponent(page)}`
-    : "./index.html";
-
   event.waitUntil(
-    clients.matchAll({
-      type: "window",
-      includeUncontrolled: true
-    }).then((windowClients) => {
-      for (const client of windowClients) {
-        if ("focus" in client) {
-          return client.focus();
-        }
-      }
-
-      return clients.openWindow(targetUrl);
-    })
+    clients.openWindow("./index.html")
   );
 });
