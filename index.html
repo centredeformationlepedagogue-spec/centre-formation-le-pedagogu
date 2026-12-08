@@ -3648,13 +3648,7 @@ function drawSchedulePage(page){
     records=records.filter(r=>allowed.has(r.classeId));
   }
 
-  const now = Date.now();
-  records = records.filter(r => {
-    if(!r.date) return true;
-    const finStr = r.dateLimite || r.date + "T23:59:59";
-    const fin = new Date(finStr).getTime();
-    return now <= (isNaN(fin) ? Infinity : fin);
-  });
+  // Afficher tous les horaires enregistrés
 
   records.sort((a,b)=>
     String(a.date||"").localeCompare(String(b.date||""))||
