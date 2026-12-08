@@ -3989,28 +3989,40 @@ async function scheduleOpenForm(page,record){
       updatedAt:stamp()
     };
 
-    try{
-      if(record){
-        await updateDoc(doc(db,collectionName,record.id),data);
-      }else{
-        data.createdBy=currentUser.uid;
-        data.createdAt=stamp();
-        const createdSched = await addDoc(collection(db,collectionName),data);
+    
+try{
+  if(record){
+    await updateDoc(doc(db,collectionName,record.id),data);
+  }else{
+    data.createdBy=currentUser.uid;
+    data.createdAt=stamp();
 
-try {
-  await declencherNotificationApresPublication(collectionName,createdSched.id,data);
-} catch(notifErr) {
-  console.warn("Erreur notification horaire :", notifErr);
-}
+    const createdSched = await addDoc(
+      collection(db,collectionName),
+      data
+    );
 
-      toast("Horaire enregistré.");
-      await renderSchedule(page);
-    }catch(err){
-      console.error(err);
-      toast(friendly(err),true);
-      btn.disabled=false;
-      btn.textContent="Enregistrer";
+    try {
+      await declencherNotificationApresPublication(
+        collectionName,
+        createdSched.id,
+        data
+      );
+    } catch(notifErr) {
+      console.warn("Erreur notification horaire :", notifErr);
     }
+  }
+
+  toast("Horaire enregistré.");
+  await renderSchedule(page);
+
+}catch(err){
+  console.error(err);
+  toast(friendly(err),true);
+  btn.disabled=false;
+  btn.textContent="Enregistrer";
+}
+    
   };
 }
 
