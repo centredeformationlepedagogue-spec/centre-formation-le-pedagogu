@@ -172,7 +172,92 @@
   font-size: 20px;
   cursor: pointer;
 }
+/* ==========================================
+   TABLEAUX DES HORAIRES : STYLE PROFESSIONNEL
+   ========================================== */
 
+#pageContent .schedule-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid #dce5f1;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(15, 61, 145, 0.06);
+}
+
+#pageContent .schedule-table {
+  width: 100%;
+  min-width: 1050px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+#pageContent .schedule-table thead th {
+  background: #0f3d91;
+  color: #fff;
+  padding: 14px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  border-bottom: 2px solid #174ea6;
+}
+
+#pageContent .schedule-table tbody td {
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #24344d;
+  vertical-align: middle;
+  white-space: nowrap;
+  border-bottom: 1px solid #e8eef6;
+}
+
+#pageContent .schedule-table tbody tr:nth-child(even) {
+  background: #f5f8fe;
+}
+
+#pageContent .schedule-table tbody tr:hover {
+  background: #eaf2ff;
+}
+
+#pageContent .schedule-table .schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#pageContent .schedule-table .schedule-actions .btn {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+  #pageContent .schedule-table-wrap {
+    border-radius: 9px;
+  }
+
+  #pageContent .schedule-table {
+    min-width: 1050px;
+  }
+
+  #pageContent .schedule-table thead th {
+    padding: 11px 9px;
+    font-size: 11px;
+  }
+
+  #pageContent .schedule-table tbody td {
+    padding: 10px 9px;
+    font-size: 12px;
+  }
+}
 </style>
 </head>
 <body>
@@ -3911,8 +3996,12 @@ async function scheduleOpenForm(page,record){
         data.createdBy=currentUser.uid;
         data.createdAt=stamp();
         const createdSched = await addDoc(collection(db,collectionName),data);
-        await declencherNotificationApresPublication(collectionName,createdSched.id,data);
-      }
+
+try {
+  await declencherNotificationApresPublication(collectionName,createdSched.id,data);
+} catch(notifErr) {
+  console.warn("Erreur notification horaire :", notifErr);
+}
 
       toast("Horaire enregistré.");
       await renderSchedule(page);
