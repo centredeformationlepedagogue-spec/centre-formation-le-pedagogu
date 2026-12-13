@@ -613,6 +613,92 @@ function formatAnswersHtml(value, exam) {
     `;
   }).join("");
 }
+
+function parseAnswersObject(value){
+  if(value === null || value === undefined || value === "") return null;
+
+  let data = value;
+
+  if(typeof data === "string"){
+    try{
+      const parsed = JSON.parse(data);
+      if(parsed && typeof parsed === "object") data = parsed;
+      else return null;
+    }catch(e){
+      return null;
+    }
+  }
+
+  if(typeof data !== "object") return null;
+  return data;
+}
+
+function renderQuestionAnswerPairs(questionsList, answersValue, attachmentsList = []){
+  const qs = Array.isArray(questionsList) ? questionsList : [];
+  const parsedObj = parseAnswersObject(answersValue);
+
+  let html = "";
+
+  if(qs.length > 0){
+    html += qs.map((q, idx) => {
+      const qNum = idx + 1;
+      const qText = q?.question ?? q?.texte ?? q?.enonce ?? `Question ${qNum}`;
+      let ansText = "Aucune réponse enregistrée.";
+
+      if(parsedObj){
+        const rawAns = parsedObj[String(idx)] ?? parsedObj[idx] ?? parsedObj[`q${idx}`] ?? parsedObj[String(qNum)];
+
+        if(rawAns !== undefined && rawAns !== null && String(rawAns).trim() !== ""){
+          ansText = Array.isArray(rawAns) ? rawAns.join(", ") : String(rawAns);
+        }
+      }else if(typeof answersValue === "string" && answersValue.trim() !== "" && qs.length === 1){
+        ansText = answersValue.trim();
+      }
+
+      return `
+        <div class="qa-pair">
+          <div class="qa-q">QUESTION ${qNum} : ${esc(qText)}</div>
+          <div class="qa-a"><strong>RÉPONSE DE L'ÉTUDIANT :</strong> ${esc(ansText)}</div>
+        </div>
+      `;
+    }).join("");
+
+  }else if(parsedObj){
+    const keys = Object.keys(parsedObj).sort((a, b) => {
+      const na = Number(a), nb = Number(b);
+      if(Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+      return a.localeCompare(b);
+    });
+
+    html += keys.map((k, idx) => {
+      const num = Number.isFinite(Number(k)) ? Number(k) + 1 : idx + 1;
+      const val = parsedObj[k];
+
+      const ansText = (val === undefined || val === null || String(val).trim() === "")
+        ? "Aucune réponse enregistrée."
+        : (Array.isArray(val) ? val.join(", ") : String(val));
+
+      return `
+        <div class="qa-pair">
+          <div class="qa-q">QUESTION ${num} : (Énoncé non joint à cette remise)</div>
+          <div class="qa-a"><strong>RÉPONSE DE L'ÉTUDIANT :</strong> ${esc(ansText)}</div>
+        </div>
+      `;
+    }).join("");
+
+  }else{
+    return formatAnswersHtml(answersValue);
+  }
+
+  const validAttachments = (Array.isArray(attachmentsList) ? attachmentsList : []).filter(Boolean);
+
+  if(validAttachments.length > 0){
+    html += `<div style="margin-top:8px;"><b>Pièces jointes :</b> ${validAttachments.map(link => `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>`).join(" · ")}</div>`;
+  }
+
+  return html;
+}
+   
 function toast(s,bad=false){const t=$("toast");t.textContent=s;t.classList.remove("hidden");t.style.background=bad?"#a51d1d":"#17243a";clearTimeout(t._timer);t._timer=setTimeout(()=>t.classList.add("hidden"),4500)}
 function authMessage(s,type="info"){$("authMessage").innerHTML=`<div class="message ${type==="error"?"error":type==="success"?"success":""}">${esc(s)}</div>`}
 function friendly(e){const c=e?.code||"";const m={"auth/invalid-credential":"E-mail ou mot de passe incorrect.","auth/invalid-email":"Adresse e-mail invalide.","auth/email-already-in-use":"Cette adresse e-mail possède déjà un compte.","auth/weak-password":"Le mot de passe doit contenir au moins 6 caractères.","auth/unauthorized-domain":"Ce domaine n'est pas autorisé dans Firebase Authentication.","auth/popup-closed-by-user":"La fenêtre Google a été fermée.","permission-denied":"Accès refusé par les règles Firestore.","unavailable":"Service indisponible. Réessayez."};return m[c]||e?.message||"Une erreur est survenue."}
@@ -2066,6 +2152,26 @@ async function renderModule(m){
     return nowTime <= fin;
   });
 
+  // Charger les devoirs associés aux remises
+  let devoirsById = {};
+
+  if (m.id === "remises" && (isAdmin() || isProfessor())) {
+    try {
+      const devoirs = isAdmin()
+        ? (await getDocs(collection(db, "devoirs"))).docs.map(d => ({
+            id: d.id,
+            ...d.data()
+          }))
+        : await fetchAccessibleCollectionRecords("devoirs");
+
+      devoirs.forEach(devoir => {
+        devoirsById[devoir.id] = devoir;
+      });
+    } catch (err) {
+      console.warn("Erreur chargement des devoirs associés :", err);
+    }
+  }
+
   let studentRemises = [];
   if(isStudent() && m.id==="devoirs"){
     try {
@@ -2107,6 +2213,12 @@ async function renderModule(m){
           <tbody>
             ${
               records.map(r=>{
+const linkedDevoir = m.id === "remises" && r.devoirId
+  ? devoirsById[r.devoirId]
+  : null;
+const linkedQuestions = linkedDevoir ? parseQuestions(linkedDevoir) : [];
+const attachments = [r.lienDocument, r.pieceJointe, r.fichierUrl].filter(Boolean);
+
                 let alreadySubmitted = false;
                 if(isStudent() && m.id==="devoirs"){
                   alreadySubmitted = studentRemises.some(sr => sr.devoirId === r.id);
@@ -2126,7 +2238,15 @@ async function renderModule(m){
   k==="url"
     ? `<a href="${esc(r[k])}" target="_blank" rel="noopener" onclick="marquerItemConsulte('${esc(m.id)}','${esc(r.id)}')">Louvri lyen / Telechaje</a>`
     : (m.id==="remises" && k==="contenu"
-        ? formatAnswersHtml(val)
+        
+? ((isAdmin() || isProfessor())
+    ? renderQuestionAnswerPairs(
+        linkedQuestions,
+        r.reponses || val,
+        attachments
+      )
+    : formatAnswersHtml(val))
+
         : esc(val))
 }</div>`;
                       }).join("") || esc(r.titre||r.id)
