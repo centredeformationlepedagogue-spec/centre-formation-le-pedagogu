@@ -599,11 +599,11 @@ function demareNotifikasyonCFLP(uid) {
     snapshot.docChanges().forEach(change => {
       if (change.type === "added") {
         const data = change.doc.data();
-
         if (data.lu !== true) {
-          window.afficherNotificationCFPL(
+          window.afficherNotificationCFLP(
             data.title + ": " + data.message
           );
+  
           updateDoc(doc(db, "notifications", uid, "items", change.doc.id), {
             lu: true,
             readAt: stamp()
@@ -2395,10 +2395,11 @@ const attachments = [r.lienDocument, r.pieceJointe, r.fichierUrl].filter(Boolean
 ? ((isAdmin() || isProfessor())
     ? renderQuestionAnswerPairs(
         linkedQuestions,
-        (Object.keys(r.reponses || {}).length > 0 ? r.reponses : val)
+        (Object.keys(r.reponses || {}).length > 0 ? r.reponses : val),
         attachments
       )
     : formatAnswersHtml(val))
+
 
         : esc(val))
 }</div>`;
