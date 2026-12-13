@@ -258,6 +258,116 @@
     font-size: 12px;
   }
 }
+ 
+/* =================================
+   PRESENTATION EXAMENS ET CORRECTIONS
+   ================================= */
+
+.exam-question {
+  width: 100%;
+  padding: 16px;
+  margin: 14px 0;
+  border: 1px solid #d7e2f0;
+  border-left: 4px solid #174ea6;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(15,61,145,.06);
+  overflow-wrap: anywhere;
+}
+
+.exam-question h4 {
+  margin: 0 0 10px;
+  color: #174ea6;
+  font-size: 15px;
+}
+
+.exam-question p {
+  line-height: 1.6;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.qa-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #dce5f1;
+  border-radius: 10px;
+  background: #f8faff;
+  align-items: stretch;
+}
+
+.qa-q,
+.qa-a {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.qa-q {
+  background: #eaf2ff;
+  color: #174ea6;
+  font-weight: 600;
+}
+
+.qa-a {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  color: #24344d;
+}
+
+.qa-a strong {
+  display: block;
+  color: #16834a;
+  margin-bottom: 5px;
+}
+
+.exam-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  margin: 7px 0;
+  border: 1px solid #e1e8f2;
+  border-radius: 8px;
+  background: #f8faff;
+}
+
+.exam-option input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.exam-option span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media(max-width:600px) {
+  .qa-pair {
+    grid-template-columns: 1fr;
+    gap: 7px;
+    padding: 9px;
+  }
+
+  .qa-q,
+  .qa-a {
+    width: 100%;
+    font-size: 13px;
+  }
+
+  .exam-question {
+    padding: 12px;
+  }
+}
+  
 </style>
 </head>
 <body>
@@ -1706,59 +1816,102 @@ function nomClasseLisible(id) {
   return cacheNomsClasses[id] || id;
 }
 
+
 let unreadCounts = {};
+
 async function calculerBadgesNotifications() {
-  if(!currentUser || !currentProfile) return;
+  if (!currentUser || !currentProfile) return;
+
   const uid = currentUser.uid;
   const now = Date.now();
 
   unreadCounts = {};
+
   const sectionsToCheck = isAdmin()
-    ? ["annonces", "cours", "devoirs", "examens", "notes_cours", "remises", "resultats", "videos", "documents", "horaire_cours", "horaire_examens"]
-    : (isProfessor() ? teacherPages.filter(p => p !== "accueil") : studentPages.filter(p => p !== "accueil" && p !== "bulletin"));
-  
+    ? [
+        "annonces", "cours", "devoirs", "examens",
+        "notes_cours", "remises", "resultats",
+        "videos", "documents", "horaire_cours",
+        "horaire_examens"
+      ]
+    : (isProfessor()
+        ? teacherPages.filter(p => p !== "accueil")
+        : studentPages.filter(p => p !== "accueil" && p !== "bulletin"));
+
   let viewedMap = {};
+
   try {
     const vSnap = await getDoc(doc(db, "users_views", uid));
-    if(vSnap.exists()) viewedMap = vSnap.data().viewed || {};
-  } catch(e) {}
+    if (vSnap.exists()) {
+      viewedMap = vSnap.data().viewed || {};
+    }
+  } catch (e) {
+    console.warn("Erreur chargement des éléments consultés :", e);
+  }
 
-  for(let sec of sectionsToCheck){
+  for (const sec of sectionsToCheck) {
     let col = sec;
-    if(sec==="horaire_cours") col="horaires_cours";
-    if(sec==="horaire_examens") col="horaires_examens";
+
+    if (sec === "horaire_cours") col = "horaires_cours";
+    if (sec === "horaire_examens") col = "horaires_examens";
 
     try {
       const items = await fetchAccessibleCollectionRecords(col);
-      
+
       let count = 0;
+
       items.forEach(item => {
-        if(!isAdmin() && !["horaires_cours","horaires_examens","annonces","remises","resultats"].includes(col) && !isDocPublished(item)) return;
-        if(item.dateLimite){
-          const fin = new Date(item.dateLimite).getTime();
-          if(!isNaN(fin) && now > fin) return;
+
+        // Dans Remises / Corrections,
+        // compter uniquement les travaux soumis.
+        if (sec === "remises" && item.statut !== "soumis") {
+          return;
         }
-        if(item.dateDebut){
+
+        if (
+          !isAdmin() &&
+          !["horaires_cours", "horaires_examens",
+            "annonces", "remises", "resultats"].includes(col) &&
+          !isDocPublished(item)
+        ) {
+          return;
+        }
+
+        if (item.dateLimite) {
+          const fin = new Date(item.dateLimite).getTime();
+          if (!isNaN(fin) && now > fin) return;
+        }
+
+        if (item.dateDebut) {
           const debut = new Date(item.dateDebut).getTime();
-          if(!isNaN(debut) && now < debut) return;
+          if (!isNaN(debut) && now < debut) return;
         }
 
         const viewedTime = viewedMap[`${sec}_${item.id}`] || 0;
-        const itemTime = item.createdAt?.toMillis ? item.createdAt.toMillis() : (item.updatedAt?.toMillis ? item.updatedAt.toMillis() : now);
 
-        if(itemTime > viewedTime){
+        const itemTime = item.createdAt?.toMillis
+          ? item.createdAt.toMillis()
+          : (item.updatedAt?.toMillis
+              ? item.updatedAt.toMillis()
+              : now);
+
+        if (itemTime > viewedTime) {
           count++;
         }
       });
-      if(count > 0){
+
+      if (count > 0) {
         unreadCounts[sec] = count;
       }
-    } catch(e) {
-      // Ne bloque jamais le reste des badges en cas de restriction sur une collection
+
+    } catch (e) {
+      console.warn("Erreur calcul badge " + sec + " :", e);
     }
   }
+
   buildNavigation();
 }
+
 
 async function marquerItemConsulte(sectionId, itemId) {
   if(!currentUser || !itemId) return;
@@ -2242,7 +2395,7 @@ const attachments = [r.lienDocument, r.pieceJointe, r.fichierUrl].filter(Boolean
 ? ((isAdmin() || isProfessor())
     ? renderQuestionAnswerPairs(
         linkedQuestions,
-        r.reponses || val,
+        (Object.keys(r.reponses || {}).length > 0 ? r.reponses : val)
         attachments
       )
     : formatAnswersHtml(val))
