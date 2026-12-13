@@ -2777,11 +2777,18 @@ const queries = isAdmin()
       getDocs(query(collection(db,"tentatives_examens"),where("examenId","==",exam.id),where("professeurUid","==",currentUser.uid))),
       ...(exam.classeId ? [getDocs(query(collection(db,"tentatives_examens"),where("examenId","==",exam.id),where("classeId","==",exam.classeId)))] : [])
     ];
+
 const settled = await Promise.allSettled(queries);
 const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
 if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
 const rows = mergeSnapshotsUnique(validSnaps);
-area.innerHTML=`<div class="card"><h3>Tentatives — ${esc(exam.titre)}</h3><div class="table-wrap"><table><thead><tr><th>Élève</th><th>Réponses remises</th><th>Note</th><th>Statut</th><th>Action</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(nomUtilisateurLisible(a.etudiantId)||a.etudiantEmail||a.etudiantId)}</td><td>${formatAnswersHtml(a.reponses, exam)}</td><td>${Number(a.noteObtenue||0)} / ${Number(a.noteMax||exam.noteMax||0)}</td><td>${esc(a.statut||"—")}</td><td>${a.statut==="termine"&&a.correctionManuelle?`<button class="btn primary" data-grade="${esc(a.id)}">Corriger</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">Aucune tentative.</td></tr>'}</tbody></table></div><div id="gradeArea"></div></div>`;
+
+area.innerHTML=`<div class="card"><h3>Tentatives — ${esc(exam.titre)}</h3><div class="table-wrap"><table><thead><tr><th>Élève</th><th>Questions et réponses remises</th><th>Note</th><th>Statut</th><th>Action</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(nomUtilisateurLisible(a.etudiantId)||a.etudiantEmail||a.etudiantId)}</td>
+<td>${renderQuestionAnswerPairs(
+  parseQuestions(exam),
+  a.reponses
+)}</td><td>${Number(a.noteObtenue||0)} / ${Number(a.noteMax||exam.noteMax||0)}</td><td>${esc(a.statut||"—")}</td><td>${a.statut==="termine"&&a.correctionManuelle?`<button class="btn primary" data-grade="${esc(a.id)}">Corriger</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">Aucune tentative.</td></tr>'}</tbody></table></div><div id="gradeArea"></div></div>`;
+
 area.querySelectorAll("[data-grade]").forEach(b=>b.onclick=()=>gradeAttempt(rows.find(a=>a.id===b.dataset.grade),exam))
 }catch(e){area.innerHTML=`<div class="notice">${esc(friendly(e))}</div>`}
 }
