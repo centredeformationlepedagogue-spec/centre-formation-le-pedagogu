@@ -2065,7 +2065,25 @@ async function renderModule(m){
     if(isNaN(fin)) return true;
     return nowTime <= fin;
   });
+  // Récupérer les devoirs liés aux travaux remis
+  let devoirsAssocies = {};
 
+  if (m.id === "remises") {
+    try {
+      const devoirs = isAdmin()
+        ? (await getDocs(collection(db, "devoirs"))).docs.map(d => ({
+            id: d.id,
+            ...d.data()
+          }))
+        : await fetchAccessibleCollectionRecords("devoirs");
+
+      devoirs.forEach(devoir => {
+        devoirsAssocies[devoir.id] = devoir;
+      });
+    } catch (err) {
+      console.warn("Erreur chargement des devoirs associés :", err);
+    }
+  }
   let studentRemises = [];
   if(isStudent() && m.id==="devoirs"){
     try {
@@ -2126,7 +2144,7 @@ async function renderModule(m){
   k==="url"
     ? `<a href="${esc(r[k])}" target="_blank" rel="noopener" onclick="marquerItemConsulte('${esc(m.id)}','${esc(r.id)}')">Louvri lyen / Telechaje</a>`
     : (m.id==="remises" && k==="contenu"
-        ? formatAnswersHtml(val)
+        ? formatAnswersHtml(val, devoirsAssocies[r.devoirId])
         : esc(val))
 }</div>`;
                       }).join("") || esc(r.titre||r.id)
