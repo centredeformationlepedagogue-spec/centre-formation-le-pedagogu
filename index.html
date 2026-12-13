@@ -881,20 +881,36 @@ async function fetchAccessibleCollectionRecords(colName){
       return mergeSnapshotsUnique(validSnaps).filter(isDocPublished);
     }
 
-    if(isProfessor()){
-      const classIds = getUserClassIds();
-      const queries = [
-        getDocs(query(collection(db, colName), where("professeurUid", "==", uid))),
-        getDocs(query(collection(db, colName), where("professeurId", "==", uid)))
-      ];
-      classIds.forEach(cid => {
-        queries.push(getDocs(query(collection(db, colName), where("classeId", "==", cid))));
-      });
-      const settled = await Promise.allSettled(queries);
-      const validSnaps = settled.filter(r => r.status === "fulfilled").map(r => r.value);
-      if(validSnaps.length === 0 && settled[0]?.reason) throw settled[0].reason;
-      return mergeSnapshotsUnique(validSnaps);
-    }
+    
+if(isProfessor()){
+  const classIds = getUserClassIds();
+  if(classIds.length === 0) return [];
+
+  const queries = [
+    getDocs(query(collection(db, colName), where("professeurUid", "==", uid))),
+    getDocs(query(collection(db, colName), where("professeurId", "==", uid)))
+  ];
+
+  const settled = await Promise.allSettled(queries);
+  const validSnaps = settled
+    .filter(r => r.status === "fulfilled")
+    .map(r => r.value);
+
+  if(validSnaps.length === 0 && settled[0]?.reason) {
+    throw settled[0].reason;
+  }
+
+  return mergeSnapshotsUnique(validSnaps).filter(item => {
+    const recordClassIds = [
+      item.classeId,
+      item.classId,
+      ...(Array.isArray(item.classIds) ? item.classIds : [])
+    ].filter(Boolean);
+
+    return recordClassIds.some(cid => classIds.includes(cid));
+  });
+}
+
   }
 
   if(["horaires_cours","horaires_examens"].includes(colName)){
